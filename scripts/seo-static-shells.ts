@@ -224,6 +224,7 @@ function noscriptFor(seo: PageSeo): string {
     <ul>
       <li><a href="${SITE_ORIGIN}/blog/commodity-hedging-definition-meaning">Commodity hedging definition</a></li>
       <li><a href="${SITE_ORIGIN}/blog/commodity-risk-management">Commodity risk management</a></li>
+      <li><a href="${SITE_ORIGIN}/blog/bloomberg-refinitiv-alternative-commodity-data-price-history">Bloomberg alternative for commodity data and price history</a></li>
       <li><a href="${SITE_ORIGIN}/blog/bloomberg-refinitiv-alternative-commodity-pricing">Bloomberg and Refinitiv alternative for commodity pricing</a></li>
       <li><a href="${SITE_ORIGIN}/solutions/oil-energy">Oil &amp; energy hedging</a></li>
       <li><a href="${SITE_ORIGIN}/solutions/metals-mining">Metals &amp; mining hedging</a></li>

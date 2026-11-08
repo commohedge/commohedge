@@ -1194,6 +1194,11 @@ const LandingPage = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/blog/bloomberg-refinitiv-alternative-commodity-data-price-history" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Commodity data alternative
+                </Link>
+              </li>
+              <li>
                 <Link to="/blog/bloomberg-refinitiv-alternative-commodity-pricing" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
                   Bloomberg alternative
                 </Link>

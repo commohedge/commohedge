@@ -48,6 +48,276 @@ export type BlogArticle = {
 
 export const BLOG_ARTICLES: BlogArticle[] = [
   {
+    slug: "bloomberg-refinitiv-alternative-commodity-data-price-history",
+    path: "/blog/bloomberg-refinitiv-alternative-commodity-data-price-history",
+    title: `Bloomberg & Refinitiv Alternative for Commodity Data & Price History (Small & Mid-Size Firms) | ${BRAND.name}`,
+    h1: "Do you need Bloomberg for commodity prices? A data and price-history alternative for small and mid-size firms",
+    description:
+      "Do you need Bloomberg for commodity prices? Data, monthly history and simple scenarios for small and mid-size firms — without a full terminal seat.",
+    date: "2026-11-08",
+    readMinutes: 11,
+    tags: ["Buyer's guide", "Commodity", "Data"],
+    keywords: [
+      "bloomberg alternative for commodity data",
+      "bloomberg alternative commodity price history",
+      "refinitiv alternative commodity prices",
+      "LSEG Workspace alternative commodity data",
+      "do you need bloomberg for commodity prices",
+      "commodity price history small mid-size firms",
+      "world bank pink sheet commodity prices",
+      "physical vs paper commodity prices",
+      "commodity price simulation mid-size",
+    ],
+    lead: "Short answer: usually no — not if your real need is to follow commodity prices, keep a clean history and test simple “what if the price moves?” scenarios for budget and planning. Bloomberg Terminal and LSEG Workspace (the successor to Refinitiv Eikon) are built as full market terminals: live feeds, news, chat and trading tools. Small and mid-size finance, procurement and operations teams often pay for that bundle when a monthly benchmark series, a shared history and a scenario view would already answer 80% of their questions. This guide explains physical vs paper prices in plain language, when monthly data is enough, and how a focused commodity data and hedging workspace differs from a terminal seat.",
+    sections: [
+      {
+        heading: "Short answer: most small and mid-size firms need data and history, not a full terminal",
+        paragraphs: [
+          "Ask a CFO, procurement lead or plant controller what they use “market data” for. The answers are usually: last month’s average oil or copper price for the budget, a five-year history for a board pack, and a simple stress such as “what if wheat is 15% higher next quarter?” Those jobs do not require dealer chat, tick-by-tick futures or a multi-asset news desk.",
+          "A Bloomberg or LSEG Workspace seat can do those jobs — and many others you may never open. Reported 2026 list pricing for a single Bloomberg Terminal is about $31,980 per year ($28,320 per seat on multi-seat contracts). LSEG Workspace is quote-only; a full seat is commonly reported around $22,000 per year. For a small or mid-size firm that mainly needs commodity price history and planning scenarios, that is a large bill for a narrow use case.",
+        ],
+        table: {
+          caption: "What small and mid-size teams usually need vs what a full terminal sells",
+          headers: ["Your real question", "Full terminal (Bloomberg / LSEG)", "Data + history + simple scenarios", "Fit for small / mid-size"],
+          rows: [
+            [
+              "What was the monthly average price?",
+              "Yes — among thousands of other series",
+              "Yes — benchmark monthly history (for example World Bank Pink Sheet / CMO)",
+              "Strong",
+            ],
+            [
+              "Show me five or ten years of history for a board pack",
+              "Yes",
+              "Yes — exportable charts and tables",
+              "Strong",
+            ],
+            [
+              "What if the price rises or falls 10–20%?",
+              "Yes — advanced risk and derivative tools",
+              "Yes — simple price shocks and path scenarios without options jargon",
+              "Strong",
+            ],
+            [
+              "Do I need live ticks and dealer chat?",
+              "Yes — core to the product",
+              "No — monitoring and planning grades are enough",
+              "Keep a terminal only if traders need it",
+            ],
+            [
+              "Do I need to price options and mark a hedge book?",
+              "Yes",
+              "Optional next step in a hedging workspace — not required to start with data",
+              "See our hedging guide when ready",
+            ],
+          ],
+        },
+        closing: [
+          "If your team lives in the first three rows, start with commodity data and price history. If you already hedge with forwards or options, read the companion guide on [what a mid-size desk can replace in a terminal seat](/blog/bloomberg-refinitiv-alternative-commodity-pricing).",
+        ],
+      },
+      {
+        heading: "Physical vs paper commodity prices (plain language)",
+        paragraphs: [
+          "Commodity “price” is not one number. Teams mix two families of prices and then wonder why Excel, the supplier invoice and the terminal disagree.",
+        ],
+        table: {
+          caption: "Physical prices vs paper (futures / forward) prices",
+          headers: ["", "Physical (cash / spot / delivered)", "Paper (futures, forwards, indexes)"],
+          rows: [
+            [
+              "What it is",
+              "The price of the real commodity for delivery at a place and grade (or a published assessment of that market)",
+              "A contract that settles on a future date; used to lock or insure a price without moving the physical cargo today",
+            ],
+            [
+              "Who uses it daily",
+              "Procurement, sales, plant, logistics",
+              "Treasury, trading, risk, banks",
+            ],
+            [
+              "Typical source for mid-size firms",
+              "Supplier quotes, invoices, local markets, monthly benchmarks",
+              "Exchange futures (for example oil, copper, wheat) or OTC forwards",
+            ],
+            [
+              "Common confusion",
+              "Local delivered price includes freight, quality and timing — not the same as a global benchmark",
+              "A futures quote is not your invoice price; basis (local vs benchmark) remains",
+            ],
+          ],
+        },
+        closing: [
+          "A useful data stack for small and mid-size firms therefore shows both: a clean benchmark history (so everyone shares the same reference) and room to overlay your own physical or contract prices. You do not need a full terminal to understand that gap — you need consistent series and a simple way to stress them.",
+        ],
+      },
+      {
+        heading: "Why monthly commodity price history is often enough",
+        paragraphs: [
+          "Intraday ticks matter when you trade during the day. Budgets, purchase plans, inventory valuation debates and board packs usually run on monthly or quarterly averages. That is why many planning teams already reach for the World Bank Commodities Price Data — the “Pink Sheet” — part of the Commodity Markets Outlook (CMO) dataset.",
+          "The Pink Sheet publishes monthly average prices in US dollars for roughly seventy named benchmarks across energy, metals, agriculture, fertilizers and other raw materials, with history back to 1960. Each figure is a monthly average of a defined grade and basis — not a live tick and not your local farm-gate or plant-gate price. The World Bank updates the file early each month and may revise recent months when sources change. The data is released under a Creative Commons licence, so it is a legitimate free reference for internal analysis.",
+        ],
+        list: [
+          "Use monthly averages for budgets, KPIs and year-on-year comparisons.",
+          "Use a shared history so finance and procurement stop arguing from two different Excel files.",
+          "Treat benchmarks as references: always note units ($/bbl, $/t, ¢/lb) and that local delivered prices can differ.",
+          "Move to live or proprietary assessments only when your contracts or traders truly need them.",
+        ],
+        closing: [
+          "CommoHedge publishes a free public view of these monthly World Bank series on [Commodity Pricers](/commodity-pricers) — table, chart and historical tabs for energy, metals, agriculture and fertilizers — so teams can inspect the same reference before requesting a desk trial.",
+        ],
+      },
+      {
+        heading: "Simple price simulation: “what if?” without becoming a derivatives desk",
+        paragraphs: [
+          "Price simulation, for a non-trading audience, means answering planning questions with numbers — not learning option formulas on day one.",
+        ],
+        table: {
+          caption: "Three levels of “what if” for small and mid-size teams",
+          headers: ["Level", "Question", "What you need", "When to go further"],
+          rows: [
+            [
+              "1. Flat shock",
+              "What if oil / copper / wheat is +10% or −10% next quarter?",
+              "Current reference price × volume × shock",
+              "Always start here for board packs",
+            ],
+            [
+              "2. Path / history",
+              "What if prices follow last year’s path or a stressful past year?",
+              "Monthly history + a simple replay on your volume calendar",
+              "Useful for seasonal agri and energy seasons",
+            ],
+            [
+              "3. Hedge structures",
+              "What does a forward, collar or option cost to reduce that risk?",
+              "Pricing models, vols and a hedge policy",
+              "Only when you are ready to trade hedges — see the [hedging alternative guide](/blog/bloomberg-refinitiv-alternative-commodity-pricing)",
+            ],
+          ],
+        },
+        closing: [
+          "Levels 1 and 2 are where most small and mid-size firms should live first. CommoHedge’s workspace adds scenario and strategy views on the same pricing spine when you graduate to level 3 — so you do not rebuild the market inputs in a second spreadsheet. You do not need Bloomberg’s full risk stack to run a credible +/−10% or historical-path stress for a committee.",
+        ],
+      },
+      {
+        heading: "When you still need Bloomberg, LSEG or a specialist data vendor",
+        paragraphs: ["Keep a terminal seat or buy a specialist feed if any of these are true:"],
+        list: [
+          "Traders need exchange-licensed real-time quotes and dealer messaging.",
+          "Contracts reference proprietary assessments (for example Platts, Argus or Fastmarkets) that you must licence.",
+          "You need multi-asset news, research and compliance workflows that sit inside the terminal.",
+          "You are a market-maker or high-frequency participant — not a corporate planning team.",
+        ],
+        closing: [
+          "Those are good reasons to keep one or two seats. They are weak reasons for every finance user who only downloads a monthly average into Excel. Separate “data for planning” from “terminal for trading.”",
+        ],
+      },
+      {
+        heading: "A practical stack for small and mid-size commodity firms",
+        paragraphs: [
+          "You rarely need one product to replace everything. A clear stack looks like this:",
+        ],
+        table: {
+          caption: "Suggested stack by job",
+          headers: ["Job", "Tool type", "Example"],
+          rows: [
+            [
+              "Shared monthly history and charts",
+              "Benchmark data view",
+              "[CommoHedge Commodity Pricers](/commodity-pricers) (World Bank Pink Sheet / CMO)",
+            ],
+            [
+              "Live monitoring of key symbols (optional)",
+              "Workspace market panels",
+              "CommoHedge market data views — monitoring grade, not exchange tick licence",
+            ],
+            [
+              "Scenarios, exposures and hedge design",
+              "Commodity hedging terminal",
+              "CommoHedge — when you move beyond Excel shocks",
+            ],
+            [
+              "Dealer chat and licensed ticks",
+              "Full terminal or broker platform",
+              "Bloomberg / LSEG Workspace — keep only for people who need it",
+            ],
+            [
+              "Physical logistics and invoicing",
+              "CTRM / ERP",
+              "Only if you run a full trading operation",
+            ],
+          ],
+        },
+        closing: [
+          "This stack keeps cost aligned with maturity: free or low-cost history first, hedging workspace when risk becomes material, terminal seats only where the network and licences are mandatory.",
+        ],
+      },
+      {
+        heading: "Where CommoHedge fits (data first, hedging when you are ready)",
+        paragraphs: [
+          "CommoHedge is built for commodity-exposed companies that want one place for reference prices, history, scenarios and — when needed — hedge pricing. Start on the public [Commodity Pricers](/commodity-pricers) page for monthly World Bank history. Request access when you want exposures, strategy builder and board-ready packs on the same spine for oil, metals and agriculture.",
+          "It is not a news wire, not dealer chat and not an exchange-licensed tick feed. If your next question is “can we replace the hedge-pricing part of our Bloomberg seats?”, use the [commodity pricing and hedging alternative guide](/blog/bloomberg-refinitiv-alternative-commodity-pricing). If your question is “do we need Bloomberg at all just to follow prices?”, this article is the answer: usually start with data and history instead.",
+        ],
+      },
+      {
+        heading: "Sources and method",
+        paragraphs: [
+          "Bloomberg seat prices cited above follow the same 2026 reported figures used in our [hedging alternative article](/blog/bloomberg-refinitiv-alternative-commodity-pricing) (single seat $31,980; multi-seat $28,320), as summarised from Bloomberg customer communications in the trade press. LSEG Workspace remains quote-only; ~$22,000 per full seat is a commonly reported benchmark, not a published list price. Pink Sheet facts follow the World Bank Commodity Markets documentation: monthly averages, multi-decade history, early-month updates, CC BY licensing. Always confirm commercial quotes with vendors and treat benchmarks as references, not as your local invoice price.",
+        ],
+      },
+    ],
+    takeaways: [
+      "Small and mid-size firms often need price history and simple scenarios — not a full Bloomberg or LSEG seat.",
+      "Physical (delivered) prices and paper (futures/forward) prices answer different questions; keep both clear.",
+      "Monthly benchmarks such as the World Bank Pink Sheet are enough for many budgets and board packs.",
+      "Start with flat shocks and historical paths before learning derivative pricing.",
+      "Keep terminal seats only for live licences, assessments and dealer workflows; use a focused commodity workspace for the rest.",
+    ],
+    faqs: [
+      {
+        q: "Do small or mid-size companies need Bloomberg for commodity prices?",
+        a: "Usually not, if the need is monthly averages, multi-year history and simple what-if scenarios for planning. Bloomberg and LSEG are full terminals. Keep them when traders need live licensed data or dealer chat.",
+      },
+      {
+        q: "What is a Bloomberg alternative for commodity price history?",
+        a: "Benchmark datasets such as the World Bank Pink Sheet (CMO) give free monthly history across energy, metals and agriculture. CommoHedge Commodity Pricers surfaces that history for desks; a hedging workspace adds scenarios when you outgrow Excel.",
+      },
+      {
+        q: "What is the difference between physical and paper commodity prices?",
+        a: "Physical prices relate to the real commodity delivered at a place and grade. Paper prices are futures or forwards used to lock or insure a price. They often move together but are not the same as your invoice.",
+      },
+      {
+        q: "Is the World Bank Pink Sheet the same as live Bloomberg prices?",
+        a: "No. The Pink Sheet shows monthly average benchmark prices in US dollars. Bloomberg typically provides live or intraday market data, news and analytics. Monthly averages suit planning; live ticks suit trading.",
+      },
+      {
+        q: "Can I simulate commodity prices without knowing options?",
+        a: "Yes. Start with flat percentage shocks on your volume and with replays of past monthly paths. Move to forwards and options only when you have a hedge policy and a pricing tool that shares the same inputs.",
+      },
+      {
+        q: "How is this article different from the CommoHedge hedging alternative guide?",
+        a: "This article is for teams that mainly need data, history and simple scenarios. The [hedging guide](/blog/bloomberg-refinitiv-alternative-commodity-pricing) is for desks that already price forwards and options and want to know which terminal jobs are replaceable.",
+      },
+      {
+        q: "Is CommoHedge only for traders?",
+        a: "No. Finance, procurement and risk teams at small and mid-size commodity-exposed firms are a core audience — especially for shared price history and planning scenarios before any trade is booked.",
+      },
+      {
+        q: "Where can I see monthly commodity prices on CommoHedge?",
+        a: "On the public [Commodity Pricers](/commodity-pricers) page: World Bank Pink Sheet monthly averages with table, chart and historical views.",
+      },
+    ],
+    relatedCta: { label: "Open Commodity Pricers", to: "/commodity-pricers" },
+    seo: {
+      title: `Bloomberg & Refinitiv Alternative for Commodity Data & Price History | ${BRAND.name}`,
+      description:
+        "Do you need Bloomberg for commodity prices? Data, monthly history and simple scenarios for small and mid-size firms — without a full terminal seat.",
+      path: "/blog/bloomberg-refinitiv-alternative-commodity-data-price-history",
+      robots: "index, follow",
+    },
+  },
+  {
     slug: "bloomberg-refinitiv-alternative-commodity-pricing",
     path: "/blog/bloomberg-refinitiv-alternative-commodity-pricing",
     title: `Bloomberg & Refinitiv Alternative for Commodities (2026) | ${BRAND.name}`,
@@ -249,6 +519,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
         paragraphs: [
           "CommoHedge is a commodity and FX hedging terminal built for the replaceable jobs: pricing forwards, swaps, vanilla options, barriers, Asians and touch structures with Black-76, closed-form barriers and Monte Carlo; a strategy builder with zero-cost structures; exposure roll-up by entity and maturity; hedge inventory with mark-to-market; stress scenarios; and exportable committee packs.",
           "It is not an exchange-licensed data feed, a news wire, a dealer chat network or an execution system. Market data inside the workspace serves monitoring and pricing inputs, and you can override any input. Free monthly World Bank commodity price history is on the public [Commodity Pricers](/commodity-pricers) page.",
+          "If your team mainly needs history and simple price scenarios — not option pricing yet — start with the [data and price-history alternative for small and mid-size firms](/blog/bloomberg-refinitiv-alternative-commodity-data-price-history).",
           "Sector workflows have their own pages: [oil and energy](/solutions/oil-energy), [metals and mining](/solutions/metals-mining) and [agriculture](/solutions/agriculture). To compare options on your own book, read the [buyer's checklist for commodity hedging software](/blog/choose-commodity-hedging-software), then request access and ask for a quote you can run through the break-even test above.",
         ],
       },
@@ -1526,7 +1797,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
 
 export const BLOG_INDEX_SEO: PageSeo = {
   title: `Insights on commodity & FX hedging | ${BRAND.name}`,
-  description: `In-depth guides on commodity hedging definition, commodity risk management, FX hedging, oil metals and agriculture - practical playbooks for treasury and trading desks.`,
+  description: `Guides on commodity hedging, risk management, Bloomberg alternatives for data and pricing, FX hedging, oil, metals and agriculture — for treasury and mid-size desks.`,
   path: "/blog",
   robots: "index, follow",
 };
