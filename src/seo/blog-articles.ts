@@ -53,10 +53,11 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     title: `Incoterms in Commodity Trading: FOB vs CIF vs CFR Explained | ${BRAND.name}`,
     h1: "Incoterms in commodity trading: FOB vs CIF vs CFR — who pays freight, who carries the risk",
     description:
-      "Incoterms 2020 for physical commodity deals: FOB, CIF and CFR compared — freight, insurance, risk transfer and how the term changes a trader’s landed cost and margin.",
+      "Incoterms 2020 FOB vs CIF vs CFR for commodity traders — plus how to hedge flat price with futures and options once the physical term is set (Santos–Casablanca sugar case).",
     date: "2026-11-10",
-    readMinutes: 10,
-    tags: ["Education", "Commodity", "Trading"],
+    updated: "2026-11-10",
+    readMinutes: 14,
+    tags: ["Education", "Commodity", "Trading", "Hedging"],
     keywords: [
       "incoterms commodity trading",
       "FOB vs CIF vs CFR",
@@ -66,8 +67,10 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       "incoterms physical commodity contracts",
       "landed cost FOB CIF comparison",
       "who pays freight FOB CIF",
+      "hedging physical commodity trade FOB CIF",
+      "sugar futures hedge basis risk",
     ],
-    lead: "Short answer: an Incoterm tells you who arranges and pays main carriage and insurance, and — critically — when risk of loss or damage passes from seller to buyer. It does not by itself transfer ownership, and CIF does not mean the seller keeps the cargo risk until the destination port. For physical commodity traders, that distinction decides whether two supplier quotes are comparable and who eats demurrage, damage or a freight spike. This guide focuses on the sea terms used every day in oil, metals, grains and softs — FOB, CFR and CIF — with a worked sugar example from Santos to Casablanca.",
+    lead: "Short answer: an Incoterm tells you who arranges and pays main carriage and insurance, and — critically — when risk of loss or damage passes from seller to buyer. It does not freeze the sugar (or oil, copper, wheat) flat price. A physical trader often locks a commercial margin between purchase and sale, then uses futures or options to hedge the market risk that appears between those two contracts. This guide covers FOB, CFR and CIF with a Santos→Casablanca sugar case, then shows how hedging works once the Incoterm is chosen — including basis risk, the classic “sold fixed, not yet bought” long-futures hedge, and when a call option fits better.",
     sections: [
       {
         heading: "What Incoterms are — and what they are not",
@@ -196,7 +199,129 @@ export const BLOG_ARTICLES: BlogArticle[] = [
         },
         closing: [
           "In this sketch, CIF looks cheaper on paper — unless your freight desk can book below $15/t all-in, or you distrust the seller’s vessel and prefer operational control. The Incoterm choice is therefore a margin and operations decision: control vs convenience, not a moral preference for FOB.",
-          "After the physical term is fixed, price risk between negotiation and pricing/hedging still sits on the book. That is a separate question from freight — see [what commodity hedging means](/blog/commodity-hedging-definition-meaning) and the [Bloomberg alternative for commodity pricing desks](/blog/bloomberg-refinitiv-alternative-commodity-pricing).",
+          "Either path still leaves flat-price risk if purchase and sale are not priced the same way on the same day. That is where hedging starts — next section.",
+        ],
+      },
+      {
+        heading: "How hedging works once FOB or CIF is chosen",
+        paragraphs: [
+          "A physical commodity trader does not mainly get paid for guessing whether sugar will rise or fall. The usual goal is to lock a commercial margin between the purchase and the sale, then manage the risks that appear between those two contracts. The Incoterm answers freight and cargo-risk questions. Hedging answers the flat-price question. For the plain-English definition of hedging, see [what commodity hedging means](/blog/commodity-hedging-definition-meaning).",
+          "Keep the two layers separate in your head:",
+        ],
+        table: {
+          caption: "Incoterm layer vs hedge layer on the same sugar parcel",
+          headers: ["Layer", "What it fixes", "Typical tools", "What it does not fix"],
+          rows: [
+            [
+              "Incoterm (FOB / CFR / CIF)",
+              "Who pays freight/insurance duties; when cargo loss risk passes",
+              "Sale contract wording + Incoterms® 2020",
+              "The ICE / futures flat price path",
+            ],
+            [
+              "Flat-price hedge",
+              "Offset adverse moves in the market reference used to price the physical",
+              "Futures, forwards, options, swaps",
+              "Demurrage, quality claims, or a bad Incoterm choice",
+            ],
+            [
+              "FOB-specific extra",
+              "Buyer also carries freight-cost risk until the vessel is fixed",
+              "Firm freight quote, or FFA where the route is hedgeable",
+              "Does not replace the sugar price hedge",
+            ],
+            [
+              "CIF-specific note",
+              "Freight is inside the seller’s CIF price — but cargo risk after loading is still usually the buyer’s",
+              "Check insurance wording; buy top-up if needed",
+              "CIF does not hedge ICE white sugar for you",
+            ],
+          ],
+        },
+      },
+      {
+        heading: "Classic case: sold fixed to the client, not yet bought from the supplier",
+        paragraphs: [
+          "Return to the Morocco import. Suppose the trader has already sold 25,000 tonnes to the importer at a fixed $575/t CIF Casablanca (or a fixed delivered price), for shipment in about three months — but has not yet bought the Brazilian sugar. The commercial margin looks fine today. The problem is simple: if the international sugar price rises before the purchase is fixed, the buy side becomes more expensive and the margin shrinks or disappears.",
+          "On the derivatives market the trader therefore takes a position opposite to that physical risk: buy futures (a long hedge) on a white-sugar reference that matches the physical as closely as possible. If futures rise, the futures gain offsets the higher physical purchase cost. If futures fall, the futures lose, but the physical buy becomes cheaper — so the locked margin idea still holds when the hedge is well matched.",
+        ],
+        table: {
+          caption: "Illustrative long futures hedge (fictional — $ per tonne on 25,000 t)",
+          headers: ["Scenario", "Futures move", "Physical purchase impact", "Futures P&L (idealised)", "Combined idea"],
+          rows: [
+            [
+              "Market up",
+              "+$30 / t (500 → 530)",
+              "Buy costs ~$750,000 more",
+              "~+$750,000",
+              "Rise compensated",
+            ],
+            [
+              "Market down",
+              "−$30 / t (500 → 470)",
+              "Buy costs ~$750,000 less",
+              "~−$750,000",
+              "Fall compensated — you gave up the windfall",
+            ],
+          ],
+        },
+        closing: [
+          "That symmetry is the point of hedging: you trade away speculative upside on the flat price in exchange for protecting the commercial margin. Futures can also require margin calls — so liquidity risk sits next to price risk even when the economic hedge works. Use the futures contract that matches your physical (for white sugar, examine white-sugar futures — do not blindly apply raw Sugar No. 11 sizing to a white parcel).",
+        ],
+      },
+      {
+        heading: "Basis risk: why the hedge is never perfect",
+        paragraphs: [
+          "Physical price is not identical to the futures print. Traders often think: physical ≈ futures + physical premium (origin, quality, port, tightness). The Incoterm can change which costs sit inside that premium — freight is outside a FOB goods price but inside a CIF quote — but the premium itself can still move.",
+        ],
+        table: {
+          caption: "Basis risk example (illustrative)",
+          headers: ["", "Today", "In 3 months"],
+          rows: [
+            ["White sugar futures", "$500 / t", "$530 / t"],
+            ["Physical premium", "$25 / t", "$35 / t"],
+            ["Physical reference", "$525 / t", "$565 / t"],
+            ["Futures hedge covers", "—", "+$30 / t"],
+            ["Residual basis move", "—", "+$10 / t uncovered"],
+          ],
+        },
+        closing: [
+          "Here the long futures offsets the $30 futures rise, but the premium widens by $10. On 25,000 tonnes that is about $250,000 of residual risk. That is basis risk: physical and paper do not move one-for-one. FOB vs CIF does not remove basis risk — it only changes which logistics costs are bundled into the physical quote you are comparing to futures.",
+        ],
+      },
+      {
+        heading: "Options instead of futures: buying a call when you fear a rally",
+        paragraphs: [
+          "If the book must buy physical later and fears a rally, another structure is to buy a call on the sugar futures. You pay a premium for the right to benefit if prices rise, without the same symmetric futures loss if prices fall.",
+        ],
+        table: {
+          caption: "Call vs long futures (buyer who still needs to purchase physical)",
+          headers: ["", "Long futures", "Long call"],
+          rows: [
+            ["If prices rise", "Futures gain offsets dearer physical", "Call gains; helps pay for dearer physical"],
+            ["If prices fall", "Futures lose; physical buy is cheaper", "Call can expire worthless; you keep the cheaper physical after paying the premium"],
+            ["Obligation", "Position has symmetric P&L / margin", "Buyer’s loss limited to the premium"],
+            ["When desks prefer it", "Clear hedge ratio, lower premium drag", "Want upside protection with room to benefit from a dip"],
+          ],
+        },
+        closing: [
+          "Swaps can also fix a floating vs fixed sugar exposure over a strip of months when volumes do not map cleanly onto a single futures expiry. The instrument choice follows the exposure shape — not the Incoterm code alone.",
+        ],
+      },
+      {
+        heading: "FOB vs CIF: what changes for the hedge program",
+        paragraphs: [
+          "Same sugar, same client sale — different Incoterm on the purchase side changes the risk checklist, not the need for a flat-price framework.",
+        ],
+        list: [
+          "FOB Santos purchase: hedge the sugar flat price (and often FX if settlement currencies differ). Separately manage freight until the vessel is fixed — a freight spike can erase the margin even if ICE is hedged.",
+          "CIF Casablanca purchase: freight is inside the supplier’s price, so your landed-cost model changes, but you still hedge flat price if purchase timing/pricing differs from the sale. Check that CIF insurance is enough; top up if the voyage risk retention worries you.",
+          "Fixed-price sale + unpriced purchase: typically long paper (buy futures/calls) until the buy is fixed.",
+          "Fixed-price purchase + unpriced sale: typically short paper (sell futures / buy puts) until the sale is fixed.",
+          "Floating or PTBF contracts: the hedge ratio and timing follow when each side “fixes” against ICE — map fixations explicitly in the risk book.",
+        ],
+        closing: [
+          "Back-to-back physical contracts reduce orphan exposure only when quantities, qualities, periods and pricing mechanisms truly match. Dates and specs that almost match still leave residual risk — the same lesson as basis risk.",
         ],
       },
       {
@@ -206,30 +331,30 @@ export const BLOG_ARTICLES: BlogArticle[] = [
           "Comparing FOB and CIF quotes without rebuilding landed cost.",
           "Assuming CIF keeps risk with the seller until discharge.",
           "Writing “CIF Casablanca” without “Incoterms® 2020” and a precise terminal/place.",
-          "Ignoring that demurrage, inspection and quality claims live in the sale/charter contracts — not in the Incoterm code alone.",
+          "Hedging ICE while ignoring freight on a FOB buy — or thinking CIF removed the need for any price hedge.",
           "Using FOB/CIF wording for container multimodal moves where FCA/CIP (or clear logistics schedules) may fit better — confirm with counsel and operations.",
         ],
       },
       {
-        heading: "After the Incoterm: price risk is still open",
+        heading: "Where CommoHedge fits after the Incoterm",
         paragraphs: [
-          "Choosing FOB or CIF fixes who pays freight and when cargo risk passes. It does not freeze the commodity flat price. Between the commercial handshake and final pricing, futures, forwards or options may still be needed to protect margin — and FX may matter if settlement currency differs from the functional currency.",
-          `${BRAND.name} does not replace Incoterms, charter parties or letters of credit. It helps the next layer: shared commodity price history, scenario views and hedge pricing (forwards, swaps, options) so finance, procurement and trading argue from one number spine. Start with public [Commodity Pricers](/commodity-pricers) for monthly benchmarks, or [request access](/request-access) for a desk trial.`,
+          `${BRAND.name} does not replace Incoterms, charter parties, bills of lading or letters of credit. Once FOB or CIF is chosen, desks still need to price forwards and options, stress “what if sugar moves $30?”, and keep physical exposure aligned with the hedge book.`,
+          `That is the layer ${BRAND.name} targets: one pricing spine for scenarios and hedge structures, plus public [Commodity Pricers](/commodity-pricers) for monthly reference history. For the institutional “which terminal jobs are replaceable?” angle, see the [Bloomberg alternative for commodity pricing](/blog/bloomberg-refinitiv-alternative-commodity-pricing). [Request access](/request-access) when you want to run the sugar-style cases on your own volumes.`,
         ],
       },
       {
         heading: "Sources and method",
         paragraphs: [
-          "Incoterms® is a trademark of the International Chamber of Commerce. Rule descriptions above summarise Incoterms® 2020 practice for education: risk on FOB/CFR/CIF generally passes on board at shipment; CFR/CIF add seller carriage; CIF adds seller’s duty to provide insurance. Always use the official ICC text and local counsel for live contracts. Sugar Santos–Casablanca figures are illustrative fiction for teaching landed-cost comparison — not market quotes or investment advice.",
+          "Incoterms® is a trademark of the International Chamber of Commerce. Rule descriptions summarise Incoterms® 2020 practice for education: risk on FOB/CFR/CIF generally passes on board at shipment; CFR/CIF add seller carriage; CIF adds seller’s duty to provide insurance. Hedging examples follow standard physical-trading pedagogy (long futures when sold fixed and still to buy; basis = physical − futures; calls as asymmetric protection). Sugar Santos–Casablanca figures and the ±$30 scenarios are illustrative fiction — not market quotes or investment advice. Always use official ICC text, exchange contract specs and counsel for live deals.",
         ],
       },
     ],
     takeaways: [
-      "Incoterms allocate freight, insurance duties and risk of loss — not ownership by themselves.",
-      "FOB, CFR and CIF typically pass risk on board at the shipment port, even when the seller pays freight.",
-      "Never compare a FOB quote to a CIF quote without a landed-cost bridge.",
-      "Always write place + Incoterms® 2020 (or the agreed edition) in the contract.",
-      "After the Incoterm is set, flat-price and FX risk still need a separate hedge framework.",
+      "Incoterms allocate freight, insurance duties and cargo risk — not ownership by themselves.",
+      "FOB, CFR and CIF typically pass risk on board at shipment, even when the seller pays freight.",
+      "Never compare FOB to CIF without a landed-cost bridge — and never confuse that with a flat-price hedge.",
+      "Sold fixed / not yet bought → usually buy futures (or calls); the hedge protects margin, not a directional bet.",
+      "Basis risk remains: physical premium can move after the futures hedge is on — FOB vs CIF only changes which costs sit in the quote.",
     ],
     faqs: [
       {
@@ -241,35 +366,35 @@ export const BLOG_ARTICLES: BlogArticle[] = [
         a: "No. That is the most common myth. Under Incoterms® 2020 CIF, risk generally passes once the goods are on board at the port of shipment. The seller’s insurance duty protects the buyer’s risk during carriage; it does not mean the seller retains voyage risk.",
       },
       {
-        q: "What does CFR mean compared with CIF?",
-        a: "Both require the seller to contract and pay carriage to the named destination port, with risk typically passing on board at shipment. CIF adds the seller’s obligation to obtain insurance cover for the buyer; CFR does not.",
+        q: "How do you hedge a FOB or CIF sugar purchase?",
+        a: "The Incoterm does not replace the hedge. If you have sold fixed and still need to buy physical, you typically buy futures (or calls) on a matching white-sugar reference. On FOB you also manage freight separately until the vessel is fixed. On CIF freight is inside the supplier price, but flat-price and basis risk remain.",
       },
       {
-        q: "Which Incoterm is best for commodity traders?",
-        a: "There is no universal best. FOB suits traders who want vessel and freight control. CIF/CFR suit buyers who want a delivered-freight quote. Choose by landed cost, operational capability and counterparty reliability — then write the rule with a precise place and edition.",
+        q: "What futures position if I sold fixed and have not bought yet?",
+        a: "Usually a long hedge: buy futures so a market rally that makes physical dearer is offset by futures gains. You give up most of the benefit of a market drop on the flat price in exchange for protecting the commercial margin.",
+      },
+      {
+        q: "What is basis risk in a physical commodity hedge?",
+        a: "Basis risk is the risk that the physical price and the futures price do not move by the same amount — often because the physical premium (origin, quality, port, tightness) changes. A futures hedge can offset the futures leg and still leave residual P&L.",
+      },
+      {
+        q: "When would a trader buy a call instead of futures?",
+        a: "When they need protection against a price rise before purchasing physical, but want to keep the benefit if prices fall — accepting that the cost of that asymmetry is the option premium.",
       },
       {
         q: "Do Incoterms transfer ownership of the commodity?",
         a: "No. Incoterms rules do not by themselves determine transfer of title. Ownership is governed by the sale contract and applicable law. Risk of loss and title can pass at different times.",
       },
       {
-        q: "How should I write an Incoterm in a sugar or oil contract?",
-        a: "Use the code, a precise named place, and the edition — for example “FOB Santos — Incoterms® 2020” or “CIF Casablanca Port — Incoterms® 2020”. Vague wording invites disputes on where delivery and risk occur.",
-      },
-      {
-        q: "How do Incoterms affect hedge decisions?",
-        a: "Indirectly. The Incoterm shapes who bears freight and cargo risk, which changes total cost and operational exposure. Flat commodity price risk is hedged with futures, forwards or options separately once commercial quantities and timing are clear.",
-      },
-      {
         q: "Does CommoHedge manage Incoterms or shipping documents?",
-        a: "No. CommoHedge focuses on commodity price data, scenarios and hedging analytics. Shipping terms, B/Ls and LCs stay in your commercial and operations stack — while pricing and risk numbers can still share one spine in the terminal.",
+        a: "No. CommoHedge focuses on commodity price data, scenarios and hedging analytics (forwards, options, exposures). Shipping terms, B/Ls and LCs stay in your commercial stack; the terminal helps keep the hedge layer consistent after FOB or CIF is chosen.",
       },
     ],
     relatedCta: { label: "Request a desk trial", to: "/request-access" },
     seo: {
       title: `Incoterms in Commodity Trading: FOB vs CIF vs CFR | ${BRAND.name}`,
       description:
-        "Incoterms 2020 for physical commodity deals: FOB, CIF and CFR compared — freight, insurance, risk transfer and landed-cost comparison for traders.",
+        "Incoterms 2020 FOB vs CIF vs CFR for commodity traders — plus how to hedge flat price with futures and options once the physical term is set.",
       path: "/blog/incoterms-commodity-trading-fob-cif-cfr",
       robots: "index, follow",
     },
