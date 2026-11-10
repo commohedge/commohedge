@@ -48,6 +48,233 @@ export type BlogArticle = {
 
 export const BLOG_ARTICLES: BlogArticle[] = [
   {
+    slug: "incoterms-commodity-trading-fob-cif-cfr",
+    path: "/blog/incoterms-commodity-trading-fob-cif-cfr",
+    title: `Incoterms in Commodity Trading: FOB vs CIF vs CFR Explained | ${BRAND.name}`,
+    h1: "Incoterms in commodity trading: FOB vs CIF vs CFR — who pays freight, who carries the risk",
+    description:
+      "Incoterms 2020 for physical commodity deals: FOB, CIF and CFR compared — freight, insurance, risk transfer and how the term changes a trader’s landed cost and margin.",
+    date: "2026-11-10",
+    readMinutes: 10,
+    tags: ["Education", "Commodity", "Trading"],
+    keywords: [
+      "incoterms commodity trading",
+      "FOB vs CIF vs CFR",
+      "incoterms 2020 FOB CIF",
+      "CIF risk transfer",
+      "FOB Santos meaning",
+      "incoterms physical commodity contracts",
+      "landed cost FOB CIF comparison",
+      "who pays freight FOB CIF",
+    ],
+    lead: "Short answer: an Incoterm tells you who arranges and pays main carriage and insurance, and — critically — when risk of loss or damage passes from seller to buyer. It does not by itself transfer ownership, and CIF does not mean the seller keeps the cargo risk until the destination port. For physical commodity traders, that distinction decides whether two supplier quotes are comparable and who eats demurrage, damage or a freight spike. This guide focuses on the sea terms used every day in oil, metals, grains and softs — FOB, CFR and CIF — with a worked sugar example from Santos to Casablanca.",
+    sections: [
+      {
+        heading: "What Incoterms are — and what they are not",
+        paragraphs: [
+          "Incoterms® rules are published by the International Chamber of Commerce (ICC). Incoterms® 2020 is the current edition. Each rule is a short code (FOB, CIF, DAP…) that allocates delivery obligations, costs and risk between seller and buyer in a contract for the sale of goods.",
+          "They are not a full commercial contract. Quality specs, payment terms, title/ownership, demurrage, inspection and force majeure still live in the sale contract. They also do not replace shipping contracts, insurance policies or letters of credit. Best practice is to write the rule with a precise place and the edition, for example: CIF Casablanca Port — Incoterms® 2020.",
+        ],
+        list: [
+          "Incoterms allocate costs, delivery duties and risk of loss/damage.",
+          "They do not automatically decide when ownership (title) passes.",
+          "Always name the place and the Incoterms edition in the contract.",
+          "Sea and inland waterway rules (FAS, FOB, CFR, CIF) are not interchangeable with multimodal rules (FCA, CPT, CIP, DAP, DPU, DDP).",
+        ],
+      },
+      {
+        heading: "Why commodity traders care: two quotes are not the same price",
+        paragraphs: [
+          "A physical trader comparing suppliers often receives mixed Incoterms. One exporter quotes FOB; another quotes CIF. The FOB number looks cheaper — until you add freight, insurance and the risk of organising the vessel yourself.",
+          "The commercial question is landed cost and residual risk, not the headline $/tonne. That is why Incoterm literacy sits next to price negotiation in front-office work — before anyone opens a futures hedge.",
+        ],
+        table: {
+          caption: "Illustrative supplier quotes for 25,000 tonnes white sugar (fictional numbers)",
+          headers: ["Supplier", "Quote", "Incoterm", "What is included"],
+          rows: [
+            ["A", "$510 / t", "FOB Santos", "Goods on board at Santos; buyer arranges ocean freight and insurance"],
+            ["B", "$518 / t", "FOB Santos", "Same structure as A; higher goods price"],
+            ["C", "$525 / t", "CIF Casablanca", "Goods + ocean freight + minimum insurance to Casablanca"],
+          ],
+        },
+        closing: [
+          "You cannot rank A vs C by 510 vs 525 alone. Build a common landed-cost view: FOB + expected freight + insurance + inspection/port extras, then compare reliability, quality and laycan. Only then does the cheaper-looking FOB prove cheaper — or not.",
+        ],
+      },
+      {
+        heading: "FOB, CFR and CIF: the three sea terms that dominate commodity books",
+        paragraphs: [
+          "Under Incoterms® 2020, FOB, CFR and CIF are rules for sea and inland waterway transport. In all three, risk typically passes to the buyer when the goods are on board the vessel at the named port of shipment — not when the ship arrives. CFR and CIF add seller-paid carriage to the named destination port; CIF also requires the seller to provide insurance cover for the buyer’s risk (minimum cover under the rules — buyers often buy more).",
+        ],
+        table: {
+          caption: "FOB vs CFR vs CIF (Incoterms® 2020 — practical summary)",
+          headers: ["", "FOB", "CFR", "CIF"],
+          rows: [
+            [
+              "Main carriage paid by",
+              "Buyer",
+              "Seller",
+              "Seller",
+            ],
+            [
+              "Insurance arranged by",
+              "Buyer (usually)",
+              "Buyer (usually)",
+              "Seller (minimum cover for buyer’s benefit)",
+            ],
+            [
+              "Risk passes (typical)",
+              "When goods are on board at shipment port",
+              "When goods are on board at shipment port",
+              "When goods are on board at shipment port",
+            ],
+            [
+              "Common commodity use",
+              "Trader wants to control freight and vessel",
+              "Seller sells ‘delivered freight’ without insurance duty",
+              "Import quote with freight + basic insurance in the price",
+            ],
+            [
+              "Classic misunderstanding",
+              "Thinking FOB is always cheaper than CIF",
+              "Thinking seller keeps risk until arrival because they pay freight",
+              "Thinking CIF = seller risk until destination",
+            ],
+          ],
+        },
+        closing: [
+          "That last row is the expensive myth. Paying freight (CFR/CIF) is not the same as carrying voyage risk. Under these three rules, cargo damage after loading is generally the buyer’s risk — which is why insurance wording and additional cover matter even on CIF.",
+        ],
+      },
+      {
+        heading: "DAP and DDP: when delivery goes further inland",
+        paragraphs: [
+          "Commodity desks also meet DAP and DDP when the seller commits further down the chain. These are rules for any mode of transport, not only sea.",
+        ],
+        table: {
+          caption: "DAP vs DDP in brief",
+          headers: ["Rule", "Seller’s reach", "Risk passes (practical)", "Watch-outs"],
+          rows: [
+            [
+              "DAP — Delivered at Place",
+              "Seller brings goods to the named place, ready for unloading",
+              "At destination, when goods are placed at buyer’s disposal ready for unloading",
+              "Import clearance and duties usually remain with the buyer",
+            ],
+            [
+              "DDP — Delivered Duty Paid",
+              "Seller takes almost the full chain, including import clearance and duties (as agreed)",
+              "At destination after seller’s delivery obligations are met",
+              "High operational and compliance load for the seller; price must include that burden",
+            ],
+          ],
+        },
+        closing: [
+          "Many international softs and energy traders still live in FOB/CFR/CIF for ocean parcels. DAP/DDP appear more when the commercial promise is door-to-plant or when the seller owns local logistics. Mis-labelling a sea parcel as DAP without matching logistics is a common contract error.",
+        ],
+      },
+      {
+        heading: "Worked example: Santos FOB vs Casablanca CIF",
+        paragraphs: [
+          "Imagine a mid-size trading company buying 25,000 tonnes of refined white sugar for an importer in Morocco. Loading window in about three months. Two live options on the desk:",
+        ],
+        list: [
+          "Buy FOB Santos at $510/t, then charter or book freight to Casablanca and buy cargo insurance.",
+          "Buy CIF Casablanca at $525/t, with seller-arranged freight and minimum insurance.",
+        ],
+        table: {
+          caption: "Landed-cost sketch (illustrative only — freight and extras are fictional)",
+          headers: ["Component", "Path FOB Santos", "Path CIF Casablanca"],
+          rows: [
+            ["Goods", "$510 / t", "Included in $525 / t"],
+            ["Ocean freight (estimate)", "$30 / t", "Included"],
+            ["Cargo insurance (estimate)", "$2 / t", "Minimum cover included; top-up may still be needed"],
+            ["Indicative comparable cost", "~$542 / t before extras", "$525 / t before extras / top-ups"],
+            ["Who controls vessel / laycan", "Buyer / trader", "Seller"],
+            ["Who carries on-board risk after loading", "Buyer", "Buyer"],
+          ],
+        },
+        closing: [
+          "In this sketch, CIF looks cheaper on paper — unless your freight desk can book below $15/t all-in, or you distrust the seller’s vessel and prefer operational control. The Incoterm choice is therefore a margin and operations decision: control vs convenience, not a moral preference for FOB.",
+          "After the physical term is fixed, price risk between negotiation and pricing/hedging still sits on the book. That is a separate question from freight — see [what commodity hedging means](/blog/commodity-hedging-definition-meaning) and the [Bloomberg alternative for commodity pricing desks](/blog/bloomberg-refinitiv-alternative-commodity-pricing).",
+        ],
+      },
+      {
+        heading: "Five Incoterm mistakes that destroy commodity margins",
+        paragraphs: ["These show up constantly on mid-size desks:"],
+        list: [
+          "Comparing FOB and CIF quotes without rebuilding landed cost.",
+          "Assuming CIF keeps risk with the seller until discharge.",
+          "Writing “CIF Casablanca” without “Incoterms® 2020” and a precise terminal/place.",
+          "Ignoring that demurrage, inspection and quality claims live in the sale/charter contracts — not in the Incoterm code alone.",
+          "Using FOB/CIF wording for container multimodal moves where FCA/CIP (or clear logistics schedules) may fit better — confirm with counsel and operations.",
+        ],
+      },
+      {
+        heading: "After the Incoterm: price risk is still open",
+        paragraphs: [
+          "Choosing FOB or CIF fixes who pays freight and when cargo risk passes. It does not freeze the commodity flat price. Between the commercial handshake and final pricing, futures, forwards or options may still be needed to protect margin — and FX may matter if settlement currency differs from the functional currency.",
+          `${BRAND.name} does not replace Incoterms, charter parties or letters of credit. It helps the next layer: shared commodity price history, scenario views and hedge pricing (forwards, swaps, options) so finance, procurement and trading argue from one number spine. Start with public [Commodity Pricers](/commodity-pricers) for monthly benchmarks, or [request access](/request-access) for a desk trial.`,
+        ],
+      },
+      {
+        heading: "Sources and method",
+        paragraphs: [
+          "Incoterms® is a trademark of the International Chamber of Commerce. Rule descriptions above summarise Incoterms® 2020 practice for education: risk on FOB/CFR/CIF generally passes on board at shipment; CFR/CIF add seller carriage; CIF adds seller’s duty to provide insurance. Always use the official ICC text and local counsel for live contracts. Sugar Santos–Casablanca figures are illustrative fiction for teaching landed-cost comparison — not market quotes or investment advice.",
+        ],
+      },
+    ],
+    takeaways: [
+      "Incoterms allocate freight, insurance duties and risk of loss — not ownership by themselves.",
+      "FOB, CFR and CIF typically pass risk on board at the shipment port, even when the seller pays freight.",
+      "Never compare a FOB quote to a CIF quote without a landed-cost bridge.",
+      "Always write place + Incoterms® 2020 (or the agreed edition) in the contract.",
+      "After the Incoterm is set, flat-price and FX risk still need a separate hedge framework.",
+    ],
+    faqs: [
+      {
+        q: "What is the difference between FOB and CIF in commodity trading?",
+        a: "Under FOB the buyer usually arranges and pays main ocean freight (and typically insurance). Under CIF the seller pays freight to the named destination and must provide minimum insurance, but risk still typically passes when goods are on board at shipment — not at arrival.",
+      },
+      {
+        q: "Does CIF mean the seller keeps the risk until the goods arrive?",
+        a: "No. That is the most common myth. Under Incoterms® 2020 CIF, risk generally passes once the goods are on board at the port of shipment. The seller’s insurance duty protects the buyer’s risk during carriage; it does not mean the seller retains voyage risk.",
+      },
+      {
+        q: "What does CFR mean compared with CIF?",
+        a: "Both require the seller to contract and pay carriage to the named destination port, with risk typically passing on board at shipment. CIF adds the seller’s obligation to obtain insurance cover for the buyer; CFR does not.",
+      },
+      {
+        q: "Which Incoterm is best for commodity traders?",
+        a: "There is no universal best. FOB suits traders who want vessel and freight control. CIF/CFR suit buyers who want a delivered-freight quote. Choose by landed cost, operational capability and counterparty reliability — then write the rule with a precise place and edition.",
+      },
+      {
+        q: "Do Incoterms transfer ownership of the commodity?",
+        a: "No. Incoterms rules do not by themselves determine transfer of title. Ownership is governed by the sale contract and applicable law. Risk of loss and title can pass at different times.",
+      },
+      {
+        q: "How should I write an Incoterm in a sugar or oil contract?",
+        a: "Use the code, a precise named place, and the edition — for example “FOB Santos — Incoterms® 2020” or “CIF Casablanca Port — Incoterms® 2020”. Vague wording invites disputes on where delivery and risk occur.",
+      },
+      {
+        q: "How do Incoterms affect hedge decisions?",
+        a: "Indirectly. The Incoterm shapes who bears freight and cargo risk, which changes total cost and operational exposure. Flat commodity price risk is hedged with futures, forwards or options separately once commercial quantities and timing are clear.",
+      },
+      {
+        q: "Does CommoHedge manage Incoterms or shipping documents?",
+        a: "No. CommoHedge focuses on commodity price data, scenarios and hedging analytics. Shipping terms, B/Ls and LCs stay in your commercial and operations stack — while pricing and risk numbers can still share one spine in the terminal.",
+      },
+    ],
+    relatedCta: { label: "Request a desk trial", to: "/request-access" },
+    seo: {
+      title: `Incoterms in Commodity Trading: FOB vs CIF vs CFR | ${BRAND.name}`,
+      description:
+        "Incoterms 2020 for physical commodity deals: FOB, CIF and CFR compared — freight, insurance, risk transfer and landed-cost comparison for traders.",
+      path: "/blog/incoterms-commodity-trading-fob-cif-cfr",
+      robots: "index, follow",
+    },
+  },
+  {
     slug: "bloomberg-refinitiv-alternative-commodity-data-price-history",
     path: "/blog/bloomberg-refinitiv-alternative-commodity-data-price-history",
     title: `Bloomberg & Refinitiv Alternative for Commodity Data & Price History (Small & Mid-Size Firms) | ${BRAND.name}`,
@@ -1797,7 +2024,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
 
 export const BLOG_INDEX_SEO: PageSeo = {
   title: `Insights on commodity & FX hedging | ${BRAND.name}`,
-  description: `Guides on commodity hedging, risk management, Bloomberg alternatives for data and pricing, FX hedging, oil, metals and agriculture — for treasury and mid-size desks.`,
+  description: `Guides on Incoterms (FOB, CIF, CFR), commodity hedging, risk management, Bloomberg alternatives, FX hedging, oil, metals and agriculture — for treasury and trading desks.`,
   path: "/blog",
   robots: "index, follow",
 };
