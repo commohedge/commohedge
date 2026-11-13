@@ -1,18 +1,14 @@
 {
   "functions": {
-    "api/cron/refresh-commodity-cache.js": {
-      "maxDuration": 300
-    },
-    "api/cron/refresh-rate-explorer-cache.js": {
-      "maxDuration": 300
-    },
     "api/**/*.js": {
-      "maxDuration": 60
+      "maxDuration": 10,
+      "memory": 256
     }
   },
   "regions": ["iad1"],
   "installCommand": "npm install --legacy-peer-deps",
   "buildCommand": "npm run build",
+  "crons": [],
   "redirects": [
     {
       "source": "/:path*",

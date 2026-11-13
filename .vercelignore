@@ -1,0 +1,16 @@
+# Keep Vercel Functions Storage under Hobby limits
+node_modules
+.git
+**/*.md
+**/tmp-deploy*.json
+**/deploy-*.json
+**/mcp-deploy*.json
+**/_deploy*.json
+**/_mcp*.json
+**/.cursor-deploy*.json
+**/invoke-deploy.json
+**/index-content-for-deploy.ts
+agent-tools
+coverage
+playwright-report
+test-results

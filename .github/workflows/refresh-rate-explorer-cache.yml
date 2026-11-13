@@ -1,5 +1,5 @@
 # Daily overwrite of shared rate_explorer_cache in Supabase (~07:00 CET).
-# 06:00 UTC ≈ 07:00 CET (winter) / 08:00 CEST (summer).
+# Invokes edge function refresh-rate-explorer-cache in 3 slices (no Vercel).
 name: Refresh Rate Explorer cache
 
 on:
@@ -15,21 +15,33 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        category: [rates, irs, bonds]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install deps
-        run: npm install --legacy-peer-deps --no-audit --no-fund
-
-      - name: Scrape + UPSERT Supabase Rate Explorer cache
+      - name: Invoke Supabase refresh-rate-explorer-cache (${{ matrix.category }})
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: node scripts/seed-rate-explorer-cache.mjs
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CATEGORY: ${{ matrix.category }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Missing VITE_SUPABASE_URL or CRON_SECRET secrets"
+            exit 1
+          fi
+          curl -fsS -X POST \
+            "${SUPABASE_URL%/}/functions/v1/refresh-rate-explorer-cache?category=${CATEGORY}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "{\"category\":\"${CATEGORY}\"}" \
+            -o "/tmp/rate-refresh-${CATEGORY}.json"
+          cat "/tmp/rate-refresh-${CATEGORY}.json"
+          python - <<PY
+          import json,sys
+          data=json.load(open("/tmp/rate-refresh-${CATEGORY}.json"))
+          if not data.get("ok"):
+            raise SystemExit(f"refresh failed: {data}")
+          print("ok", data.get("okCount"), "/", data.get("total"), data.get("elapsedMs"), "ms")
+          PY

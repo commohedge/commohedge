@@ -34,11 +34,14 @@ function isUsablePayload(category: CommodityMarketCategory, data: unknown): data
 }
 
 /**
- * Read shared cache. Returns null if missing, expired, empty, or table unavailable.
+ * Read shared cache. Returns null if missing, empty, or table unavailable.
+ * Pass allowStale=true to serve expired rows (avoids any Vercel scrape fallback).
  */
 export async function readCommodityMarketFromDb(
   category: CommodityMarketCategory,
-): Promise<{ data: unknown[]; scrapedAt: string } | null> {
+  options?: { allowStale?: boolean },
+): Promise<{ data: unknown[]; scrapedAt: string; stale?: boolean } | null> {
+  const allowStale = options?.allowStale ?? false;
   try {
     const { data, error } = await supabase
       .from("commodity_market_cache")
@@ -47,7 +50,6 @@ export async function readCommodityMarketFromDb(
       .maybeSingle();
 
     if (error) {
-      // Table missing / RLS / network — fail soft to scrape path
       console.warn(`[commodity-db-cache] read ${category}:`, error.message);
       return null;
     }
@@ -55,7 +57,8 @@ export async function readCommodityMarketFromDb(
 
     const row = data as DbRow;
     const expiresAt = new Date(row.expires_at).getTime();
-    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+    const stale = !Number.isFinite(expiresAt) || Date.now() > expiresAt;
+    if (stale && !allowStale) {
       console.log(`[commodity-db-cache] expired for ${category}`);
       return null;
     }
@@ -65,9 +68,9 @@ export async function readCommodityMarketFromDb(
     }
 
     console.log(
-      `[commodity-db-cache] HIT ${category}: ${row.payload.length} items (scraped ${row.scraped_at})`,
+      `[commodity-db-cache] HIT ${category}: ${row.payload.length} items (scraped ${row.scraped_at}${stale ? ", stale" : ""})`,
     );
-    return { data: row.payload, scrapedAt: row.scraped_at };
+    return { data: row.payload, scrapedAt: row.scraped_at, stale };
   } catch (e) {
     console.warn(`[commodity-db-cache] read failed ${category}:`, e);
     return null;

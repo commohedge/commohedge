@@ -1,10 +1,10 @@
 # Hourly overwrite of shared commodity_market_cache in Supabase.
-# (Vercel Hobby only allows daily crons — GitHub Actions handles hourly.)
+# Invokes edge function per category (no Vercel Puppeteer / Fluid CPU).
 name: Refresh commodity market cache
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "5 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -14,22 +14,34 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        category: [energy, metals, agricultural, freight, bunker]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install deps
-        run: npm install --legacy-peer-deps --no-audit --no-fund
-
-      - name: Scrape + UPSERT Supabase cache
+      - name: Invoke Supabase refresh-commodity-cache (${{ matrix.category }})
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: node scripts/seed-commodity-cache.mjs
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CATEGORY: ${{ matrix.category }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Missing VITE_SUPABASE_URL or CRON_SECRET secrets"
+            exit 1
+          fi
+          curl -fsS -X POST \
+            "${SUPABASE_URL%/}/functions/v1/refresh-commodity-cache?category=${CATEGORY}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "{\"category\":\"${CATEGORY}\"}" \
+            -o "/tmp/commodity-refresh-${CATEGORY}.json"
+          cat "/tmp/commodity-refresh-${CATEGORY}.json"
+          python - <<PY
+          import json,sys
+          data=json.load(open("/tmp/commodity-refresh-${CATEGORY}.json"))
+          if not data.get("ok"):
+            raise SystemExit(f"refresh failed: {data}")
+          print("ok", data.get("elapsedMs"), "ms", data.get("results"))
+          PY

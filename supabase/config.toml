@@ -64,3 +64,9 @@ verify_jwt = false
 # Cron / service_role secret auth inside the function (not end-user JWT).
 [functions.sync-world-bank-cmo]
 verify_jwt = false
+
+[functions.refresh-commodity-cache]
+verify_jwt = false
+
+[functions.refresh-rate-explorer-cache]
+verify_jwt = false

@@ -877,113 +877,55 @@ async function persistCommoditySnapshot(
 }
 
 /**
- * Fetches commodity data from TradingView for a specific category.
- * Order: Supabase shared cache → localStorage → scrape → UPSERT Supabase (overwrite).
+ * Fetches commodity data for a category.
+ * Order: Supabase shared cache (fresh → stale) → localStorage.
+ * Never scrapes via Vercel (Puppeteer burned Hobby Fluid Active CPU).
+ * Fresh data is written by Supabase refresh-commodity-cache + pg_cron.
  */
 export async function fetchCommoditiesData(category: CommodityCategory = 'metals', forceRefresh: boolean = false): Promise<Commodity[]> {
   try {
-    console.log(`Fetching data for ${category} from TradingView...`);
-    
-    // 1) Shared Supabase cache (all users) — skip when force refresh
-    if (!forceRefresh) {
-      const dbHit = await readCommodityMarketFromDb(category);
-      if (dbHit?.data?.length) {
-        const normalized = normalizeCommoditySymbols(dbHit.data);
-        try { saveToCache(category, normalized); } catch {}
-        console.log(`Returning Supabase cache for ${category}: ${normalized.length} items`);
-        return normalized as Commodity[];
-      }
+    console.log(`Fetching data for ${category} from Supabase cache...`);
 
-      // 2) Browser localStorage fallback
+    // 1) Fresh shared Supabase cache
+    const dbHit = await readCommodityMarketFromDb(category);
+    if (dbHit?.data?.length) {
+      const normalized = normalizeCommoditySymbols(dbHit.data);
+      try { saveToCache(category, normalized); } catch {}
+      console.log(`Returning Supabase cache for ${category}: ${normalized.length} items`);
+      return normalized as Commodity[];
+    }
+
+    // 2) Browser localStorage (skip on force refresh so we prefer stale DB next)
+    if (!forceRefresh) {
       const cachedData = loadFromCache(category);
       if (cachedData) {
         const normalized = normalizeCommoditySymbols(cachedData);
         try { saveToCache(category, normalized); } catch {}
         console.log(`Returning local cache for ${category}: ${normalized.length} items`);
-        // Best-effort backfill shared DB from local (helps first deploy after table create)
-        void writeCommodityMarketToDb(category, normalized);
         return normalized as Commodity[];
       }
     } else {
-      console.log(`Force refresh requested for ${category}, ignoring caches`);
+      console.log(`Force refresh for ${category}: ignoring localStorage, allowing stale Supabase row`);
     }
 
-    // 3) Scrape fresh data
-    // Special handling for freight
-    if (category === 'freight') {
-      // Try to fetch from category page first (MUCH faster - single request vs 33 requests)
-      try {
-        console.log('🚀 Attempting to fetch freight data from TradingView category page (fast method)...');
-        const categoryStartTime = Date.now();
-        const categoryData = await scrapeTradingViewCategory('freight');
-        const parsedCommodities = normalizeCommoditySymbols(parseCommoditiesData(categoryData, category));
-        
-        // Filter to only freight-related symbols using our known symbols list
-        const knownSymbols = new Set(FREIGHT_SYMBOLS.map(s => s.symbol.replace('!', '')));
-        const freightFromCategory = parsedCommodities.filter(c => {
-          const symbolBase = c.symbol.replace('!', '').replace('NYMEX:', '');
-          return knownSymbols.has(symbolBase) ||
-                 c.symbol.includes('CS') || 
-                 c.symbol.includes('TM') || 
-                 c.symbol.includes('TD') || 
-                 c.symbol.includes('TC') || 
-                 c.symbol.includes('BG') || 
-                 c.symbol.includes('BL') || 
-                 c.symbol.includes('USC') || 
-                 c.symbol.includes('USE') || 
-                 c.symbol.includes('XUK') || 
-                 c.symbol.includes('FLJ') || 
-                 c.symbol.includes('FLP') ||
-                 c.name.toLowerCase().includes('freight') ||
-                 c.name.toLowerCase().includes('container');
-        });
-        
-        const categoryTime = ((Date.now() - categoryStartTime) / 1000).toFixed(1);
-        
-        if (freightFromCategory.length > 0) {
-          console.log(`✅ Successfully fetched ${freightFromCategory.length} freight commodities from category page in ${categoryTime}s`);
-          const estimatedIndividualTime = 33 * 5; // ~5s per symbol average
-          const speedup = (estimatedIndividualTime / parseFloat(categoryTime)).toFixed(1);
-          console.log(`   ⚡ Estimated ${speedup}x faster than individual requests (would take ~${estimatedIndividualTime}s)`);
-          return await persistCommoditySnapshot(category, freightFromCategory);
-        } else {
-          console.warn(`⚠️  Category page returned ${parsedCommodities.length} commodities but none matched freight symbols`);
-        }
-      } catch (error) {
-        console.warn('⚠️  Failed to fetch freight from category page, falling back to individual symbols:', error);
-      }
-      
-      // Fallback to individual symbol pages (optimized parallel processing)
-      console.log('🔄 Falling back to individual symbol scraping (slower but more reliable)...');
-      const freightData = await fetchFreightData();
-      if (freightData.length > 0) {
-        return await persistCommoditySnapshot(category, freightData);
-      }
-      console.warn(`Freight fetch produced 0 rows; not caching empty result for ${category}`);
-      return freightData;
-    }
-    
-    // Special handling for bunker
-    if (category === 'bunker') {
-      const bunkerData = await fetchBunkerData();
-      if (bunkerData.length > 0) {
-        return await persistCommoditySnapshot(category, bunkerData);
-      }
-      console.warn(`Bunker fetch produced 0 rows; not caching empty result for ${category}`);
-      return bunkerData;
+    // 3) Stale Supabase row — better than triggering any Vercel scrape
+    const staleHit = await readCommodityMarketFromDb(category, { allowStale: true });
+    if (staleHit?.data?.length) {
+      const normalized = normalizeCommoditySymbols(staleHit.data);
+      try { saveToCache(category, normalized); } catch {}
+      console.warn(`Returning STALE Supabase cache for ${category}: ${normalized.length} items`);
+      return normalized as Commodity[];
     }
 
-    // For other categories, use Puppeteer scraping
-    const data = await scrapeTradingViewCategory(category);
-    console.log("Raw scraping response:", data);
-    
-    // Parse the HTML retrieved to extract commodity data
-    const commodities = normalizeCommoditySymbols(parseCommoditiesData(data, category));
-    if (commodities.length > 0) {
-      return await persistCommoditySnapshot(category, commodities);
+    // 4) Last resort localStorage even on force refresh
+    const lastLocal = loadFromCache(category);
+    if (lastLocal?.length) {
+      return normalizeCommoditySymbols(lastLocal) as Commodity[];
     }
-    console.warn(`Category scrape produced 0 rows; not caching empty result for ${category}`);
-    return commodities;
+
+    console.warn(`No commodity cache available for ${category} (await Supabase cron)`);
+    toast.error(`No cached ${category} data yet — refresh runs hourly on Supabase`);
+    return [];
   } catch (error) {
     console.error(`Error fetching ${category} data:`, error);
     toast.error(`Error fetching ${category} data`);
