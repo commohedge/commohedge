@@ -371,18 +371,38 @@ function writeShell(seo: PageSeo, baseHtml: string) {
   console.log(`wrote dist/${rel}/index.html`);
 }
 
+function sitemapPriority(pathName: string): string {
+  if (pathName === "/") return "1.0";
+  if (pathName === "/commodity-hedging-software") return "0.95";
+  if (
+    pathName === "/commodity-risk-management-software" ||
+    pathName === "/commodity-pricing-software"
+  ) {
+    return "0.92";
+  }
+  if (
+    pathName === "/oil-hedging-software" ||
+    pathName === "/metals-hedging" ||
+    pathName === "/agricultural-hedging"
+  ) {
+    return "0.9";
+  }
+  if (pathName.startsWith("/features/")) return "0.9";
+  if (pathName.startsWith("/solutions/")) return "0.9";
+  if (pathName.startsWith("/blog")) return "0.85";
+  if (pathName === "/commodity-prices") return "0.85";
+  if (pathName === "/request-access") return "0.8";
+  if (pathName === "/privacy" || pathName === "/cookies" || pathName === "/terms" || pathName === "/disclosure") {
+    return "0.5";
+  }
+  return "0.8";
+}
+
 function writeSitemap(pages: PageSeo[]) {
   const urls = pages
     .map((p) => {
       const loc = `${SITE_ORIGIN}${p.path === "/" ? "/" : p.path}`;
-      const priority =
-        p.path === "/"
-          ? "1.0"
-          : p.path.startsWith("/solutions/")
-            ? "0.9"
-            : p.path.startsWith("/blog")
-              ? "0.85"
-              : "0.8";
+      const priority = sitemapPriority(p.path);
       const article = BLOG_ARTICLES.find((a) => a.path === p.path);
       const lastmod = article ? `\n    <lastmod>${article.updated ?? article.date}</lastmod>` : "";
       return `  <url>\n    <loc>${loc}</loc>${lastmod}\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
