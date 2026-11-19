@@ -155,23 +155,26 @@ class SupabaseAuthService {
         throw new Error('Popup blocked. Please allow popups for this site.')
       }
 
-      // Obtenir l'URL d'authentification Google
+      // skipBrowserRedirect: otherwise Supabase also navigates the opener → two Google screens
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
+          skipBrowserRedirect: true,
           queryParams: {
             access_type: 'offline',
-            prompt: 'consent',
-          }
-        }
+            prompt: 'select_account',
+          },
+        },
       })
 
       if (error) throw error
 
-      // Rediriger la popup vers l'URL d'authentification
       if (data.url && popup) {
         popup.location.href = data.url
+      } else {
+        popup.close()
+        throw new Error('Could not start Google sign-in')
       }
 
       // Attendre que la popup se ferme ou que l'authentification soit terminée

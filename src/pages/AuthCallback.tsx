@@ -9,33 +9,42 @@ const AuthCallback: React.FC = () => {
   useEffect(() => {
     const handleAuthCallback = async () => {
       try {
-        // Vérifier si nous sommes dans une popup
-        if (window.opener) {
-          // Nous sommes dans une popup, fermer la popup et notifier le parent
-          window.opener.postMessage({ type: 'GOOGLE_AUTH_SUCCESS' }, window.location.origin)
-          window.close()
-        } else {
-          // Nous sommes dans la fenêtre principale, traiter l'authentification normalement
-          const { data, error } = await supabase.auth.getSession()
-          
-          if (error) {
-            console.error('Erreur lors de la récupération de la session:', error)
-            navigate('/supabase-login?error=auth_error')
+        // Always resolve the OAuth session in this window first (shared storage with opener).
+        const { data, error } = await supabase.auth.getSession()
+
+        if (error) {
+          console.error('Erreur lors de la récupération de la session:', error)
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage(
+              { type: 'GOOGLE_AUTH_ERROR', error: error.message },
+              window.location.origin,
+            )
+            window.close()
             return
           }
-
-          if (data.session) {
-            // Authentification réussie, rediriger vers le dashboard
-            navigate('/dashboard')
-          } else {
-            // Pas de session, rediriger vers la page de connexion
-            navigate('/supabase-login')
-          }
+          navigate('/supabase-login?error=auth_error')
+          return
         }
-      } catch (error) {
-        console.error('Erreur dans le callback d\'authentification:', error)
-        if (window.opener) {
-          window.opener.postMessage({ type: 'GOOGLE_AUTH_ERROR', error: error.message }, window.location.origin)
+
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(
+            { type: data.session ? 'GOOGLE_AUTH_SUCCESS' : 'GOOGLE_AUTH_ERROR', error: data.session ? undefined : 'No session' },
+            window.location.origin,
+          )
+          window.close()
+          return
+        }
+
+        if (data.session) {
+          navigate('/dashboard')
+        } else {
+          navigate('/supabase-login')
+        }
+      } catch (error: unknown) {
+        console.error("Erreur dans le callback d'authentification:", error)
+        const message = error instanceof Error ? error.message : 'Authentication error'
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'GOOGLE_AUTH_ERROR', error: message }, window.location.origin)
           window.close()
         } else {
           navigate('/supabase-login?error=auth_error')
