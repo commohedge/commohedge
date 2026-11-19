@@ -1,5 +1,7 @@
 import { BRAND } from "@/constants/branding";
 import { SOLUTION_PAGES } from "@/seo/solutions";
+import { COMMERCIAL_LANDING_LIST } from "@/seo/commercial-landings";
+import { FEATURE_LIST } from "@/seo/features";
 import { getAllBlogSeoPages, getBlogArticle } from "@/seo/blog-articles";
 
 export const SITE_ORIGIN = "https://www.commohedge.com";
@@ -37,25 +39,39 @@ const PUBLIC_SEO: Record<string, PageSeo> = {
     robots: "index, follow",
   },
   "/privacy": {
-    title: `Privacy policy | ${BRAND.name}`,
-    description: `How ${BRAND.name} collects and uses personal data on the public website, including access requests and optional analytics.`,
+    title: `Privacy Policy | ${BRAND.name}`,
+    description: `How ${BRAND.name} collects, uses and protects personal information (GDPR-enhanced notice for the public site and terminal).`,
     path: "/privacy",
     robots: "index, follow",
   },
   "/cookies": {
-    title: `Cookies & storage | ${BRAND.name}`,
-    description: `Cookie and storage notice for the ${BRAND.name} public website — essential storage, optional Vercel Web Analytics, and how to manage preferences.`,
+    title: `Cookie Notice | ${BRAND.name}`,
+    description: `Cookie and similar technology notice for ${BRAND.name} — essential storage, optional analytics, and preference controls.`,
     path: "/cookies",
     robots: "index, follow",
   },
-  "/commodity-pricers": {
-    title: `Commodity Pricers (monthly) | ${BRAND.name}`,
-    description: `Free monthly World Bank Pink Sheet commodity prices — energy, metals, agriculture and fertilizers. Historical CMO averages for treasury and hedging desks.`,
-    path: "/commodity-pricers",
+  "/terms": {
+    title: `Terms of Use | ${BRAND.name}`,
+    description: `Terms of Use for the ${BRAND.name} website — access rules, intellectual property, disclaimers and dispute resolution.`,
+    path: "/terms",
     robots: "index, follow",
   },
+  "/disclosure": {
+    title: `Risk & Market Data Disclosure | ${BRAND.name}`,
+    description: `Important disclosures about market data, hedging analytics, illustrative scenarios and limitations of the ${BRAND.name} terminal.`,
+    path: "/disclosure",
+    robots: "index, follow",
+  },
+  ...Object.fromEntries(COMMERCIAL_LANDING_LIST.map((p) => [p.path, p.seo])),
+  ...Object.fromEntries(FEATURE_LIST.map((f) => [f.path, f.seo])),
   "/commodity-prices": {
-    title: `Commodity Pricers (monthly) | ${BRAND.name}`,
+    title: `Commodity Prices (monthly) | World Bank Pink Sheet | ${BRAND.name}`,
+    description: `Free monthly World Bank Pink Sheet commodity prices — energy, metals, agriculture and fertilizers. Historical CMO averages for treasury and hedging desks.`,
+    path: "/commodity-prices",
+    robots: "index, follow",
+  },
+  "/commodity-pricers": {
+    title: `Commodity Prices (monthly) | World Bank Pink Sheet | ${BRAND.name}`,
     description: `Free monthly World Bank Pink Sheet commodity prices — energy, metals, agriculture and fertilizers. Historical CMO averages for treasury and hedging desks.`,
     path: "/commodity-prices",
     robots: "noindex, follow",

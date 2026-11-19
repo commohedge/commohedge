@@ -74,6 +74,18 @@ export function isLandingPublicPath(pathname: string): boolean {
   if (pathname === "/privacy" || pathname === "/cookies") return true;
   if (pathname === "/blog" || pathname.startsWith("/blog/")) return true;
   if (pathname === "/commodity-pricers" || pathname === "/commodity-prices") return true;
+  if (
+    pathname === "/commodity-hedging-software" ||
+    pathname === "/commodity-risk-management-software" ||
+    pathname === "/commodity-pricing-software" ||
+    pathname === "/oil-hedging-software" ||
+    pathname === "/metals-hedging" ||
+    pathname === "/agricultural-hedging"
+  ) {
+    return true;
+  }
+  if (pathname.startsWith("/features/")) return true;
+  if (pathname === "/terms" || pathname === "/disclosure") return true;
   if (pathname.startsWith("/solutions/")) return true;
   if (pathname === "/login" || pathname === "/supabase-login") return true;
   return false;

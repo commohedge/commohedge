@@ -14,9 +14,14 @@ import "./utils/initSupabaseTables";
 import "./utils/testSupabaseFinal";
 import "./utils/testSignUp";
 import "./utils/cleanupLocalStorage";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { SeoManager } from "./components/SeoManager";
+import { CookieConsentBanner } from "./components/CookieConsentBanner";
+import { VercelAnalyticsGate } from "./components/VercelAnalyticsGate";
+// Eager landing: LCP hero must exist in the first paint tree (not after a lazy chunk).
+import LandingPage from "./pages/LandingPage";
 
-// Pages are code-split per route so public SEO pages (landing, blog, solutions)
-// do not download the whole terminal bundle.
+// Terminal / secondary routes stay code-split so marketing HTML doesn't pull the desk bundle.
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Exposures = lazy(() => import("./pages/Exposures"));
 const HedgingInstruments = lazy(() => import("./pages/HedgingInstruments"));
@@ -41,21 +46,20 @@ const IntelWorkspace = lazy(() => import("./pages/IntelWorkspace"));
 const IntelPanelPage = lazy(() => import("./pages/IntelPanelPage"));
 const WorldMap = lazy(() => import("./pages/WorldMap"));
 const CommodityNews = lazy(() => import("./pages/CommodityNews"));
-const LandingPage = lazy(() => import("./pages/LandingPage"));
 const RequestAccess = lazy(() => import("./pages/RequestAccess"));
 const SolutionPage = lazy(() => import("./pages/SolutionPage"));
 const BlogIndex = lazy(() => import("./pages/BlogIndex"));
 const BlogArticle = lazy(() => import("./pages/BlogArticle"));
 const CommodityPrices = lazy(() => import("./pages/CommodityPrices"));
+const CommercialLandingPage = lazy(() => import("./pages/CommercialLandingPage"));
+const FeaturePage = lazy(() => import("./pages/FeaturePage"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Cookies = lazy(() => import("./pages/Cookies"));
+const Terms = lazy(() => import("./pages/Terms"));
+const Disclosure = lazy(() => import("./pages/Disclosure"));
 const SupabaseLogin = lazy(() => import("./pages/SupabaseLogin"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-import ProtectedRoute from "./components/ProtectedRoute";
-import { SeoManager } from "./components/SeoManager";
-import { CookieConsentBanner } from "./components/CookieConsentBanner";
-import { VercelAnalyticsGate } from "./components/VercelAnalyticsGate";
 
 // Theme toggle component
 import { ThemeToggle } from "./components/ui/theme-toggle";
@@ -140,10 +144,19 @@ const App = () => {
             <Route path="/solutions/:slug" element={<SolutionPage />} />
             <Route path="/blog" element={<BlogIndex />} />
             <Route path="/blog/:slug" element={<BlogArticle />} />
-            <Route path="/commodity-pricers" element={<CommodityPrices />} />
-            <Route path="/commodity-prices" element={<Navigate to="/commodity-pricers" replace />} />
+            <Route path="/commodity-prices" element={<CommodityPrices />} />
+            <Route path="/commodity-pricers" element={<Navigate to="/commodity-prices" replace />} />
+            <Route path="/commodity-hedging-software" element={<CommercialLandingPage />} />
+            <Route path="/commodity-risk-management-software" element={<CommercialLandingPage />} />
+            <Route path="/commodity-pricing-software" element={<CommercialLandingPage />} />
+            <Route path="/oil-hedging-software" element={<CommercialLandingPage />} />
+            <Route path="/metals-hedging" element={<CommercialLandingPage />} />
+            <Route path="/agricultural-hedging" element={<CommercialLandingPage />} />
+            <Route path="/features/:slug" element={<FeaturePage />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/cookies" element={<Cookies />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/disclosure" element={<Disclosure />} />
             
             {/* Authentication */}
             <Route path="/login" element={<SupabaseLogin />} />

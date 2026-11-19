@@ -84,7 +84,7 @@ const CommodityPrices: React.FC = () => {
               Market data
             </p>
             <h1 className="mb-4 font-headline text-4xl font-bold uppercase tracking-tighter text-white sm:text-5xl md:text-6xl">
-              Commodity Pricers
+              Commodity Prices
             </h1>
             <p className="mb-6 max-w-3xl text-base font-light leading-relaxed text-[#c1caaf] sm:text-lg">
               Monthly World Bank Pink Sheet (CMO) prices for energy, metals, agriculture and
@@ -239,9 +239,8 @@ const CommodityPrices: React.FC = () => {
         <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Link to="/" className="inline-flex items-center gap-3">
             <BrandLogo
-              variant="dark"
               decorative
-              className="h-9 w-9 rounded-sm bg-gradient-to-br from-[#aef833] to-[#93db04] p-1.5"
+              className="h-11 w-11 rounded-full"
             />
             <span className="font-headline text-sm font-bold uppercase tracking-widest text-white">
               {BRAND.name}

@@ -34,9 +34,9 @@ export const SOLUTION_PAGES: Record<SolutionSlug, SolutionPageContent> = {
       "Barriers, Asians and vanilla options belong in the same workflow as forwards and swaps so energy desks can compare protection cost without leaving the terminal for a second model.",
     ],
     seo: {
-      title: `Oil & energy hedging software | ${BRAND.name}`,
+      title: `Oil & energy hedging terminal | ${BRAND.name}`,
       description:
-        "Price and hedge crude, distillates and refined products with Black-76, barriers and Asians. Forward curves, exposures and strategy workflows in one terminal.",
+        "Oil & energy desk terminal — price and hedge crude, distillates and refined products with Black-76, barriers and Asians. See also oil hedging software for buyer intent.",
       path: "/solutions/oil-energy",
       robots: "index, follow",
     },
@@ -86,9 +86,9 @@ export const SOLUTION_PAGES: Record<SolutionSlug, SolutionPageContent> = {
       "Copper hedging meaning for producers and buyers is the same core idea — offset planned sales or purchases inside a policy band — executed with metals-aware curves and roll-up.",
     ],
     seo: {
-      title: `Metals & mining hedging software | ${BRAND.name}`,
+      title: `Metals & mining hedging terminal | ${BRAND.name}`,
       description:
-        "Hedge base and precious metals with forwards, vol surfaces and subsidiary exposure roll-up. One terminal for pricing, strategy and risk reviews.",
+        "Metals & mining desk terminal — forwards, vol surfaces and subsidiary exposure roll-up. See also metals hedging for producer and consumer programs.",
       path: "/solutions/metals-mining",
       robots: "index, follow",
     },
@@ -138,9 +138,9 @@ export const SOLUTION_PAGES: Record<SolutionSlug, SolutionPageContent> = {
       "Hedge-ratio monitoring should update as crop estimates and sales commitments change, so agri desks keep policy bands honest through the season.",
     ],
     seo: {
-      title: `Agriculture hedging software | ${BRAND.name}`,
+      title: `Agriculture hedging terminal | ${BRAND.name}`,
       description:
-        "Hedge grains and softs with strategy builder, stress scenarios and exposure monitoring. Pricing and risk workflows for agricultural desks.",
+        "Agriculture desk terminal — seasonal strategy builder, stress scenarios and hedge-ratio monitoring. See also agricultural hedging for crop-calendar programs.",
       path: "/solutions/agriculture",
       robots: "index, follow",
     },

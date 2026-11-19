@@ -5,7 +5,14 @@ Allow: /request-access
 Allow: /solutions/
 Allow: /blog
 Allow: /blog/
-Allow: /commodity-pricers
+Allow: /commodity-prices
+Allow: /commodity-hedging-software
+Allow: /commodity-risk-management-software
+Allow: /commodity-pricing-software
+Allow: /oil-hedging-software
+Allow: /metals-hedging
+Allow: /agricultural-hedging
+Allow: /features/
 
 Disallow: /login
 Disallow: /supabase-login

@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE_ORIGIN, listIndexableSeoPages, buildFaqJsonLd, type PageSeo } from "../src/seo/site-seo.ts";
 import { SOLUTION_PAGES } from "../src/seo/solutions.ts";
+import { COMMERCIAL_LANDINGS } from "../src/seo/commercial-landings.ts";
 import {
   BLOG_ARTICLES,
   BLOG_INDEX_SEO,
@@ -120,6 +121,28 @@ function applySeoHead(html: string, seo: PageSeo): string {
 }
 
 function noscriptFor(seo: PageSeo): string {
+  const commercial = Object.values(COMMERCIAL_LANDINGS).find((s) => s.path === seo.path);
+  if (commercial) {
+    const features = commercial.features.map((f) => `<li><strong>${escapeHtml(f.title)}</strong> — ${escapeHtml(f.text)}</li>`).join("");
+    const instruments = commercial.instruments.map((i) => `<li>${escapeHtml(i)}</li>`).join("");
+    const faqs = commercial.faqs
+      .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
+      .join("");
+    return `<noscript>
+  <article>
+    <h1>${escapeHtml(commercial.h1)}</h1>
+    <p>${escapeHtml(commercial.lead)}</p>
+    <h2>Features</h2>
+    <ul>${features}</ul>
+    <h2>Instruments</h2>
+    <ul>${instruments}</ul>
+    <h2>FAQ</h2>
+    ${faqs}
+    <p><a href="${SITE_ORIGIN}/request-access">Request access</a> · <a href="${SITE_ORIGIN}/">Home</a></p>
+  </article>
+</noscript>`;
+  }
+
   const solution = Object.values(SOLUTION_PAGES).find((s) => s.path === seo.path);
   if (solution) {
     const bullets = solution.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("");
@@ -222,6 +245,7 @@ function noscriptFor(seo: PageSeo): string {
     <p>Commodity and FX hedging terminal for pricing, exposures, strategy builder and board-ready risk reviews on one pricing spine.</p>
     <h2>Explore</h2>
     <ul>
+      <li><a href="${SITE_ORIGIN}/commodity-hedging-software">Commodity hedging software</a></li>
       <li><a href="${SITE_ORIGIN}/blog/commodity-hedging-definition-meaning">Commodity hedging definition</a></li>
       <li><a href="${SITE_ORIGIN}/blog/commodity-risk-management">Commodity risk management</a></li>
       <li><a href="${SITE_ORIGIN}/blog/incoterms-commodity-trading-fob-cif-cfr">Incoterms in commodity trading: FOB vs CIF vs CFR</a></li>

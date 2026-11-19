@@ -185,9 +185,8 @@ const SolutionPage: React.FC = () => {
         <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Link to="/" className="inline-flex items-center gap-3">
             <BrandLogo
-              variant="dark"
               decorative
-              className="h-9 w-9 rounded-sm bg-gradient-to-br from-[#aef833] to-[#93db04] p-1.5"
+              className="h-11 w-11 rounded-full"
             />
             <span className="font-headline text-sm font-bold uppercase tracking-widest text-white">{BRAND.name}</span>
           </Link>

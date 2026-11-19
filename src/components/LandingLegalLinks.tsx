@@ -11,8 +11,14 @@ type Props = {
 const defaultLink =
   "font-headline text-[10px] uppercase tracking-widest text-[#8c947b] transition-colors hover:text-[#aef833]";
 
+const Sep = ({ className }: { className: string }) => (
+  <span className={className} aria-hidden>
+    ·
+  </span>
+);
+
 /**
- * Privacy · Cookies · Manage preferences — for landing / marketing footers.
+ * Terms · Privacy · Cookies · Disclosure · Manage preferences — marketing footers.
  */
 export function LandingLegalLinks({
   className = "flex flex-wrap items-center gap-x-3 gap-y-2",
@@ -22,20 +28,24 @@ export function LandingLegalLinks({
 }: Props) {
   return (
     <nav aria-label="Legal" className={className}>
+      <Link to="/terms" className={linkClassName}>
+        Terms
+      </Link>
+      <Sep className={separatorClassName} />
       <Link to="/privacy" className={linkClassName}>
         Privacy
       </Link>
-      <span className={separatorClassName} aria-hidden>
-        ·
-      </span>
+      <Sep className={separatorClassName} />
       <Link to="/cookies" className={linkClassName}>
         Cookies
       </Link>
+      <Sep className={separatorClassName} />
+      <Link to="/disclosure" className={linkClassName}>
+        Disclosure
+      </Link>
       {showManage ? (
         <>
-          <span className={separatorClassName} aria-hidden>
-            ·
-          </span>
+          <Sep className={separatorClassName} />
           <button type="button" onClick={() => openConsentPreferences()} className={linkClassName}>
             Manage preferences
           </button>

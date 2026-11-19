@@ -339,7 +339,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
         heading: "Where CommoHedge fits after the Incoterm",
         paragraphs: [
           `${BRAND.name} does not replace Incoterms, charter parties, bills of lading or letters of credit. Once FOB or CIF is chosen, desks still need to price forwards and options, stress “what if sugar moves $30?”, and keep physical exposure aligned with the hedge book.`,
-          `That is the layer ${BRAND.name} targets: one pricing spine for scenarios and hedge structures, plus public [Commodity Pricers](/commodity-pricers) for monthly reference history. For the institutional “which terminal jobs are replaceable?” angle, see the [Bloomberg alternative for commodity pricing](/blog/bloomberg-refinitiv-alternative-commodity-pricing). [Request access](/request-access) when you want to run the sugar-style cases on your own volumes.`,
+          `That is the layer ${BRAND.name} targets: one pricing spine for scenarios and hedge structures, plus public [Commodity Prices](/commodity-prices) for monthly reference history. For the institutional “which terminal jobs are replaceable?” angle, see the [Bloomberg alternative for commodity pricing](/blog/bloomberg-refinitiv-alternative-commodity-pricing). [Request access](/request-access) when you want to run the sugar-style cases on your own volumes.`,
         ],
       },
       {
@@ -516,7 +516,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
           "Move to live or proprietary assessments only when your contracts or traders truly need them.",
         ],
         closing: [
-          "CommoHedge publishes a free public view of these monthly World Bank series on [Commodity Pricers](/commodity-pricers) — table, chart and historical tabs for energy, metals, agriculture and fertilizers — so teams can inspect the same reference before requesting a desk trial.",
+          "CommoHedge publishes a free public view of these monthly World Bank series on [Commodity Prices](/commodity-prices) — table, chart and historical tabs for energy, metals, agriculture and fertilizers — so teams can inspect the same reference before requesting a desk trial.",
         ],
       },
       {
@@ -577,7 +577,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
             [
               "Shared monthly history and charts",
               "Benchmark data view",
-              "[CommoHedge Commodity Pricers](/commodity-pricers) (World Bank Pink Sheet / CMO)",
+              "[CommoHedge Commodity Prices](/commodity-prices) (World Bank Pink Sheet / CMO)",
             ],
             [
               "Live monitoring of key symbols (optional)",
@@ -608,7 +608,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       {
         heading: "Where CommoHedge fits (data first, hedging when you are ready)",
         paragraphs: [
-          "CommoHedge is built for commodity-exposed companies that want one place for reference prices, history, scenarios and — when needed — hedge pricing. Start on the public [Commodity Pricers](/commodity-pricers) page for monthly World Bank history. Request access when you want exposures, strategy builder and board-ready packs on the same spine for oil, metals and agriculture.",
+          "CommoHedge is built for commodity-exposed companies that want one place for reference prices, history, scenarios and — when needed — hedge pricing. Start on the public [Commodity Prices](/commodity-prices) page for monthly World Bank history. Request access when you want exposures, strategy builder and board-ready packs on the same spine for oil, metals and agriculture.",
           "It is not a news wire, not dealer chat and not an exchange-licensed tick feed. If your next question is “can we replace the hedge-pricing part of our Bloomberg seats?”, use the [commodity pricing and hedging alternative guide](/blog/bloomberg-refinitiv-alternative-commodity-pricing). If your question is “do we need Bloomberg at all just to follow prices?”, this article is the answer: usually start with data and history instead.",
         ],
       },
@@ -633,7 +633,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       },
       {
         q: "What is a Bloomberg alternative for commodity price history?",
-        a: "Benchmark datasets such as the World Bank Pink Sheet (CMO) give free monthly history across energy, metals and agriculture. CommoHedge Commodity Pricers surfaces that history for desks; a hedging workspace adds scenarios when you outgrow Excel.",
+        a: "Benchmark datasets such as the World Bank Pink Sheet (CMO) give free monthly history across energy, metals and agriculture. CommoHedge Commodity Prices surfaces that history for desks; a hedging workspace adds scenarios when you outgrow Excel.",
       },
       {
         q: "What is the difference between physical and paper commodity prices?",
@@ -657,10 +657,10 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       },
       {
         q: "Where can I see monthly commodity prices on CommoHedge?",
-        a: "On the public [Commodity Pricers](/commodity-pricers) page: World Bank Pink Sheet monthly averages with table, chart and historical views.",
+        a: "On the public [Commodity Prices](/commodity-prices) page: World Bank Pink Sheet monthly averages with table, chart and historical views.",
       },
     ],
-    relatedCta: { label: "Open Commodity Pricers", to: "/commodity-pricers" },
+    relatedCta: { label: "Open Commodity Prices", to: "/commodity-prices" },
     seo: {
       title: `Bloomberg & Refinitiv Alternative for Commodity Data & Price History | ${BRAND.name}`,
       description:
@@ -870,7 +870,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
         heading: "Where CommoHedge fits",
         paragraphs: [
           "CommoHedge is a commodity and FX hedging terminal built for the replaceable jobs: pricing forwards, swaps, vanilla options, barriers, Asians and touch structures with Black-76, closed-form barriers and Monte Carlo; a strategy builder with zero-cost structures; exposure roll-up by entity and maturity; hedge inventory with mark-to-market; stress scenarios; and exportable committee packs.",
-          "It is not an exchange-licensed data feed, a news wire, a dealer chat network or an execution system. Market data inside the workspace serves monitoring and pricing inputs, and you can override any input. Free monthly World Bank commodity price history is on the public [Commodity Pricers](/commodity-pricers) page.",
+          "It is not an exchange-licensed data feed, a news wire, a dealer chat network or an execution system. Market data inside the workspace serves monitoring and pricing inputs, and you can override any input. Free monthly World Bank commodity price history is on the public [Commodity Prices](/commodity-prices) page.",
           "If your team mainly needs history and simple price scenarios — not option pricing yet — start with the [data and price-history alternative for small and mid-size firms](/blog/bloomberg-refinitiv-alternative-commodity-data-price-history).",
           "Sector workflows have their own pages: [oil and energy](/solutions/oil-energy), [metals and mining](/solutions/metals-mining) and [agriculture](/solutions/agriculture). To compare options on your own book, read the [buyer's checklist for commodity hedging software](/blog/choose-commodity-hedging-software), then request access and ask for a quote you can run through the break-even test above.",
         ],
@@ -2116,7 +2116,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       {
         heading: "Why teams evaluate CommoHedge",
         paragraphs: [
-          `${BRAND.name} positions itself as an institutional-grade commodity & FX hedging terminal — pricing, exposures and strategy on one spine, from desk trial to production reviews.`,
+          `${BRAND.name} positions itself as an institutional-grade commodity & FX hedging terminal — pricing, exposures and strategy on one spine, from desk trial to production reviews. See the product overview on our [commodity hedging software](/commodity-hedging-software) page.`,
           "Request access, run your instruments, and judge the platform on whether every module still agrees after the first market update.",
         ],
       },
@@ -2136,7 +2136,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
         a: "Long enough to price real structures, load exposures and produce one committee-ready export — often days to a few weeks.",
       },
     ],
-    relatedCta: { label: "Request a desk trial", to: "/request-access" },
+    relatedCta: { label: "See commodity hedging software", to: "/commodity-hedging-software" },
     seo: {
       title: `Commodity Hedging Software: Buyer's Checklist for Desks | ${BRAND.name}`,
       description:

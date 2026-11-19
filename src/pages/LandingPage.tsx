@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import LandingNav from "@/components/LandingNav";
 import { LandingLegalLinks } from "@/components/LandingLegalLinks";
-import { ChevronDown, ChevronUp, Linkedin, Star } from "lucide-react";
+import { ChevronDown, Linkedin, Pause, Play, Star } from "lucide-react";
 import { BRAND } from "@/constants/branding";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LANDING_FAQS, buildFaqJsonLd } from "@/seo/site-seo";
@@ -20,12 +20,12 @@ const TERMINAL_MEDIA = {
 } as const;
 
 const LANDING_SCREENSHOTS = {
-  pricers: "/landing-page/{BD890DA4-B338-426F-AF12-226DB77D343E}.png",
-  exposures: "/landing-page/{F1A55C30-CD9B-40E8-9A47-A6EDC89E953B}.png",
-  strategyBuilder: "/landing-page/{C1E340B5-B17B-400D-848A-51DCD5A9E18C}.png",
-  hedgingInstruments: "/landing-page/{C2D43F25-4D48-4D40-A313-FFFCD731F493}.png",
-  dataTerminalFutures: "/landing-page/{EB2283AC-646C-48BA-A8BE-1C2323DC58F4}.png",
-  dataTerminalVolSurface: "/landing-page/image.png",
+  pricers: "/landing-page/pricers.webp",
+  exposures: "/landing-page/exposures.webp",
+  strategyBuilder: "/landing-page/strategy-builder.webp",
+  hedgingInstruments: "/landing-page/hedging-instruments.webp",
+  dataTerminalFutures: "/landing-page/data-terminal-futures.webp",
+  dataTerminalVolSurface: "/landing-page/data-terminal-vol-surface.webp",
 } as const;
 
 type LandingTickerItem = { label: string; value: string; change: string; up: boolean };
@@ -222,11 +222,33 @@ function TickerRow({ runId, items }: { runId: string; items: LandingTickerItem[]
   );
 }
 
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** MWG: require animation-range:entry in the supports() check (filters partial implementations). */
+function supportsScrollDrivenAnimations(): boolean {
+  return (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("(animation-timeline: view()) and (animation-range: entry)")
+  );
+}
+
 function useLandingReveal() {
   useEffect(() => {
     const root = document.querySelector(".landing-terminal-root");
     if (!root) return;
     const els = root.querySelectorAll(".landing-reveal");
+
+    if (prefersReducedMotion()) {
+      els.forEach((el) => el.classList.add("landing-reveal-active"));
+      return;
+    }
+
+    // Native CSS scroll-driven path — skip IO (MWG: always prefer CSS when supported).
+    if (supportsScrollDrivenAnimations()) return;
+
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -244,62 +266,57 @@ function useLandingReveal() {
 
 function useHeroParallax(heroImgRef: React.RefObject<HTMLImageElement | null>) {
   useEffect(() => {
+    // CSS path owns the effect when supported; CSS reduced-motion doesn't clear inline styles.
+    if (prefersReducedMotion()) return;
+    if (supportsScrollDrivenAnimations()) return;
+
+    const hero = document.querySelector(".hero-glow-container");
+    const img = heroImgRef.current;
+    if (!hero || !img) return;
+
     const onScroll = () => {
       const scrolled = window.scrollY;
-      const img = heroImgRef.current;
-      if (img) {
-        img.style.transform = `scale(1.1) translateY(${scrolled * 0.4}px)`;
-      }
+      img.style.transform = `scale(1.12) translateY(${scrolled * 0.18}px)`;
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [heroImgRef]);
-}
 
-function AccuracyCounter() {
-  const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
     const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        let start = 90.0;
-        const end = 99.98;
-        const duration = 2000;
-        const startTime = performance.now();
-        const tick = (currentTime: number) => {
-          const elapsed = currentTime - startTime;
-          const progress = Math.min(elapsed / duration, 1);
-          const currentVal = (start + (end - start) * progress).toFixed(2);
-          el.textContent = `${currentVal}%`;
-          if (progress < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-        io.unobserve(el);
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            window.addEventListener("scroll", onScroll, { passive: true });
+            onScroll();
+          } else {
+            window.removeEventListener("scroll", onScroll);
+          }
+        });
       },
-      { threshold: 0.2 }
+      { threshold: 0 }
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <p ref={ref} className="font-headline text-3xl font-bold tabular-nums text-[#aef833]">
-      90.00%
-    </p>
-  );
+    io.observe(hero);
+
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      img.style.transform = "";
+    };
+  }, [heroImgRef]);
 }
 
 const LandingPage = () => {
   const heroImgRef = useRef<HTMLImageElement>(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
   // Instant paint from last visit; then one DB round-trip (never scrape on landing).
   const [tickerItems, setTickerItems] = useState<LandingTickerItem[]>(
     () => readCachedLandingTicker() || FALLBACK_TICKER_ITEMS,
   );
+  const [tickerPaused, setTickerPaused] = useState(false);
+  const allowTiltRef = useRef(false);
 
   useLandingReveal();
   useHeroParallax(heroImgRef);
+
+  useEffect(() => {
+    allowTiltRef.current = !prefersReducedMotion();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -338,6 +355,7 @@ const LandingPage = () => {
   }, []);
 
   const handleTiltMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!allowTiltRef.current) return;
     const card = e.currentTarget;
     const rect = card.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -350,6 +368,7 @@ const LandingPage = () => {
   }, []);
 
   const handleTiltLeave = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!allowTiltRef.current) return;
     e.currentTarget.style.transform = "perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)";
   }, []);
 
@@ -390,9 +409,15 @@ const LandingPage = () => {
 
   return (
     <div className="landing-terminal-root dark min-h-screen overflow-x-hidden bg-[#0c1322] font-sans text-[#dce2f7] selection:bg-[#aef833] selection:text-[#213600]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-[#aef833] focus:px-4 focus:py-2 focus:font-headline focus:text-sm focus:font-bold focus:uppercase focus:tracking-widest focus:text-[#213600]"
+      >
+        Skip to content
+      </a>
       <LandingNav />
 
-      <main className="pt-[3.5rem] sm:pt-[4.5rem] md:pt-[5.5rem]">
+      <main id="main-content" className="pt-[3.5rem] sm:pt-[4.5rem] md:pt-[5.5rem]" tabIndex={-1}>
         {/* Hero */}
         <section
           className="hero-glow-container relative flex min-h-[calc(100svh-3.5rem)] w-full items-center overflow-hidden px-4 py-12 sm:min-h-[calc(100svh-4.5rem)] sm:px-6 md:min-h-[calc(100vh-5.5rem)] md:px-12 md:py-0"
@@ -403,7 +428,7 @@ const LandingPage = () => {
               ref={heroImgRef}
               id="landing-hero-img"
               alt="CommoHedge - container ship at sea, global commodity trade lanes"
-              className="landing-hero-img landing-floating-vessel h-full w-full scale-110 object-cover opacity-95 md:opacity-125"
+              className="landing-hero-img h-full w-full scale-110 object-cover opacity-95 md:opacity-100"
               src={TERMINAL_MEDIA.heroShip}
               width={1920}
               height={1080}
@@ -536,12 +561,22 @@ const LandingPage = () => {
           </div>
         </section>
 
-        {/* Ticker */}
+        {/* Ticker — pause control required for auto-moving content (WCAG 2.2.2 / MWG motion) */}
         <div className="relative z-20 border-y border-[#424a35]/10 bg-[#070e1d] py-3">
-          <div className="landing-ticker-wrap">
-            <div className="landing-ticker-content">
-              <TickerRow runId="a" items={tickerItems} />
-              <TickerRow runId="b" items={tickerItems} />
+          <div className="mx-auto flex max-w-[1920px] items-center gap-3 px-4 sm:px-6 md:px-12">
+            <button
+              type="button"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-[#424a35]/30 bg-[#141b2b]/60 text-[#dce2f7] transition-colors hover:border-[#aef833]/40 hover:text-[#aef833]"
+              aria-label={tickerPaused ? "Play market ticker" : "Pause market ticker"}
+              onClick={() => setTickerPaused((v) => !v)}
+            >
+              {tickerPaused ? <Play className="h-3.5 w-3.5" aria-hidden /> : <Pause className="h-3.5 w-3.5" aria-hidden />}
+            </button>
+            <div className="landing-ticker-wrap min-w-0 flex-1">
+              <div className={`landing-ticker-content${tickerPaused ? " landing-ticker-paused" : ""}`}>
+                <TickerRow runId="a" items={tickerItems} />
+                <TickerRow runId="b" items={tickerItems} />
+              </div>
             </div>
           </div>
         </div>
@@ -576,7 +611,7 @@ const LandingPage = () => {
         </section>
 
         {/* Verticals */}
-        <section className="bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-32" id="verticals">
+        <section className="landing-cv-auto bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-32" id="verticals">
           <div className="mx-auto max-w-[1920px]">
             <div className="landing-reveal mb-12 max-w-3xl sm:mb-16 md:mb-20">
               <p className="mb-4 font-headline text-[10px] font-bold uppercase tracking-[0.3em] text-[#aef833]">
@@ -626,6 +661,10 @@ const LandingPage = () => {
                     alt={v.title}
                     className="h-full w-full object-cover grayscale transition-all duration-700 group-hover:scale-110 group-hover:grayscale-0"
                     src={v.img}
+                    width={800}
+                    height={1000}
+                    loading="lazy"
+                    decoding="async"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0c1322] via-[#0c1322]/40 to-[#0c1322]/10 transition-opacity group-hover:from-[#0c1322] group-hover:via-[#0c1322]/30 group-hover:to-transparent" />
 
@@ -651,7 +690,7 @@ const LandingPage = () => {
         </section>
 
         {/* How it works */}
-        <section className="relative overflow-hidden bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-28" id="how-it-works">
+        <section className="landing-cv-auto relative overflow-hidden bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-28" id="how-it-works">
           <div className="landing-spotlight absolute inset-0 opacity-50" />
           <div className="relative mx-auto max-w-[1920px]">
             <div className="landing-reveal mx-auto mb-12 max-w-2xl text-center sm:mb-16">
@@ -706,147 +745,194 @@ const LandingPage = () => {
           </div>
         </section>
 
-        {/* Bento - Risk architect */}
-        <section className="bg-[#070e1d] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-32" id="risk-architect">
+        {/* Bento — core modules */}
+        <section className="landing-cv-auto bg-[#070e1d] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-32" id="risk-architect">
           <div className="mx-auto max-w-[1920px]">
             <div className="landing-reveal mb-10 flex flex-col items-start justify-between gap-6 sm:mb-12 md:mb-16 md:flex-row md:items-end md:gap-8">
               <div className="max-w-2xl">
+                <p className="mb-3 font-headline text-[10px] font-bold uppercase tracking-[0.3em] text-[#aef833]">
+                  Commodity hedging platform
+                </p>
                 <h2 className="mb-4 font-headline text-3xl font-bold uppercase tracking-tighter text-white sm:mb-6 sm:text-4xl md:text-5xl lg:text-6xl">
-                  Your commodity dashboard
+                  Pricing, exposures &amp; hedges on one spine
                 </h2>
                 <p className="text-base text-[#c1caaf] sm:text-lg">
-                  One place to monitor prices, exposures, and hedges - and answer the simple question: "What happens if the market moves tomorrow?"
+                  Commodity hedging software that keeps pricing, market data and the hedge book aligned — so treasury and trading answer the same question after a curve move.
                 </p>
               </div>
               <Link
-                to="/blog/forwards-swaps-options-commodity-hedge-book"
+                to="/commodity-hedging-software"
                 className="landing-btn-industrial w-full whitespace-nowrap border border-[#424a35]/30 bg-[#2e3545] px-6 py-3 text-center font-headline text-sm font-bold uppercase tracking-widest text-white transition-all hover:bg-[#323949] sm:w-auto sm:px-8"
               >
-                Hedge instruments guide
+                Explore the platform
               </Link>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-4 md:grid-rows-2">
-              <div className="landing-reveal landing-glass-card group relative flex flex-col justify-between overflow-hidden p-5 sm:p-6 md:col-span-2 md:row-span-2 md:min-h-[560px] md:p-8">
-                <div className="relative z-10">
+              <Link
+                to="/features/commodity-pricers"
+                className="landing-reveal landing-glass-card group relative flex flex-col justify-between overflow-hidden p-5 no-underline transition-[border-color,background-color] hover:border-[#aef833]/35 sm:p-6 md:col-span-2 md:row-span-2 md:min-h-[520px] md:p-8"
+              >
+                <article className="relative z-10 flex h-full flex-col">
                   <div className="landing-floating-ui mb-4 flex h-10 w-10 items-center justify-center rounded-sm landing-industrial-gradient sm:mb-5 sm:h-11 sm:w-11">
-                    <span className="material-symbols-outlined text-[#213600]">calculate</span>
+                    <span className="material-symbols-outlined text-[#213600]" aria-hidden>
+                      calculate
+                    </span>
                   </div>
-                  <h3 className="mb-3 font-headline text-xl font-bold uppercase text-white sm:mb-4 sm:text-2xl md:text-4xl">Pricing you can trust</h3>
-                  <p className="mb-4 max-w-lg text-sm text-[#c1caaf] sm:mb-5 sm:text-base">
-                    Price your deals, see the cost of protection, and keep your hedge book consistent - from analysis to execution and reporting.
+                  <h3 className="mb-3 font-headline text-xl font-bold uppercase text-white sm:mb-4 sm:text-2xl md:text-4xl">
+                    Commodity pricing software
+                  </h3>
+                  <p className="mb-5 max-w-lg text-sm text-[#c1caaf] sm:text-base">
+                    Price vanillas and exotics with MTM, Greeks and a payoff chart — the same inputs as exposures and the hedge book.
                   </p>
-                  <ul className="mb-6 grid max-w-lg grid-cols-1 gap-2 text-sm text-[#dce2f7]/90 md:grid-cols-2">
+                  <ul className="mb-8 grid max-w-lg grid-cols-1 gap-2 text-sm text-[#dce2f7]/90 md:grid-cols-2">
                     <li className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" />
-                      <span>Clear price, MTM, and what changed.</span>
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" aria-hidden />
+                      Clear price, MTM and Greeks
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" />
-                      <span>One hedge book for all positions.</span>
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" aria-hidden />
+                      Payoff chart for desk walkthroughs
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" />
-                      <span>Scenario views for quick decisions.</span>
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" aria-hidden />
+                      Barriers, Asians and vanillas
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" />
-                      <span>Export-ready outputs for reporting.</span>
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#aef833]" aria-hidden />
+                      Feeds strategy and hedge inventory
                     </li>
                   </ul>
-                </div>
-                <div className="relative z-10 mt-auto">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="rounded-sm border border-[#424a35]/10 bg-[#070e1d]/50 p-5 backdrop-blur">
-                      <p className="mb-1 text-[10px] font-bold uppercase text-[#c1caaf]">Coverage</p>
-                      <AccuracyCounter />
-                    </div>
-                    <div className="rounded-sm border border-[#424a35]/10 bg-[#070e1d]/50 p-5 backdrop-blur">
-                      <p className="mb-1 text-[10px] font-bold uppercase text-[#c1caaf]">Fast workflows</p>
-                      <p className="font-headline text-3xl font-bold text-white">Instant</p>
-                      <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-[#8c947b]">low-friction UI</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="absolute -bottom-20 -right-20 opacity-5 transition-opacity group-hover:opacity-10">
-                  <span className="material-symbols-outlined text-[300px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                    calculate
-                  </span>
-                </div>
-              </div>
-
-              <div className="landing-reveal landing-glass-card group relative overflow-hidden p-5 sm:p-6 md:col-span-2 md:min-h-[260px]" style={{ transitionDelay: "150ms" }}>
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="mb-2 font-headline text-lg font-bold uppercase text-white sm:text-xl md:text-2xl">Market data, simplified</h3>
-                    <p className="text-sm text-[#c1caaf]">
-                      Your key prices and reference curves stay aligned across the app - so every view tells the same story.
-                    </p>
-                  </div>
-                  <span className="material-symbols-outlined shrink-0 text-[#aef833]">sailing</span>
-                </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="rounded-sm border border-[#424a35]/15 bg-[#070e1d]/40 p-4">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-[#8c947b]">Included</p>
-                    <ul className="space-y-2 text-sm text-[#dce2f7]/90">
-                      <li className="flex items-center justify-between">
-                        <span>Commodity prices</span>
-                        <span className="text-[#aef833]">Live</span>
-                      </li>
-                      <li className="flex items-center justify-between">
-                        <span>News & calendar</span>
-                        <span className="text-[#aef833]">In workspace</span>
-                      </li>
-                      <li className="flex items-center justify-between">
-                        <span>Charts</span>
-                        <span className="text-[#aef833]">One click</span>
-                      </li>
-                    </ul>
-                  </div>
-                  <div className="overflow-hidden rounded-sm border border-[#424a35]/15 bg-[#141b2b]">
+                  <div className="mt-auto overflow-hidden rounded-sm border border-[#424a35]/20 bg-[#070e1d]">
                     <img
-                      src={LANDING_SCREENSHOTS.exposures}
-                      alt="Dashboard preview"
-                      className="h-full w-full object-cover object-top opacity-90"
+                      src={LANDING_SCREENSHOTS.pricers}
+                      alt="CommoHedge commodity pricers — scenario summary and payoff chart"
+                      width={1669}
+                      height={858}
                       loading="lazy"
+                      decoding="async"
+                      className="aspect-[16/9] w-full object-contain object-top"
                     />
                   </div>
-                </div>
-              </div>
+                  <p className="mt-4 inline-flex items-center gap-2 font-headline text-xs font-bold uppercase tracking-widest text-[#aef833]">
+                    Open pricers
+                    <span className="material-symbols-outlined text-sm transition-transform group-hover:translate-x-0.5" aria-hidden>
+                      arrow_forward
+                    </span>
+                  </p>
+                </article>
+              </Link>
 
-              <div className="landing-reveal landing-glass-card flex flex-col justify-between p-5 sm:p-6 md:min-h-[260px]" style={{ transitionDelay: "300ms" }}>
-                <span className="material-symbols-outlined mb-3 text-[#aef833] sm:mb-4">analytics</span>
-                <div>
-                  <p className="mb-1 text-[10px] font-bold uppercase text-[#c1caaf]">Exposures</p>
-                  <p className="font-headline text-2xl font-bold text-white sm:text-3xl">Clear</p>
-                  <p className="mt-2 text-sm text-[#c1caaf]">See what matters: net, maturity buckets, and top drivers.</p>
-                </div>
-                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#141b2b]">
-                  <div className="landing-progress-bar h-full bg-[#aef833]" />
-                </div>
-              </div>
-
-              <div
-                className="landing-reveal landing-glass-card flex flex-col justify-between border-l-4 border-[#aef833] p-5 sm:p-6 md:min-h-[260px]"
-                style={{ transitionDelay: "450ms" }}
+              <Link
+                to="/features/futures-curve"
+                className="landing-reveal landing-glass-card group relative overflow-hidden p-5 no-underline transition-[border-color] hover:border-[#aef833]/35 sm:p-6 md:col-span-2 md:min-h-[260px]"
+                style={{ transitionDelay: "100ms" }}
               >
-                <div className="space-y-4">
-                  <div className="flex justify-between text-[10px] font-bold uppercase">
-                    <span className="text-[#c1caaf]">Desk feed</span>
-                    <span className="text-[#aef833]">Active</span>
+                <article>
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="mb-2 font-headline text-lg font-bold uppercase text-white sm:text-xl md:text-2xl">
+                        Futures curve &amp; market data
+                      </h3>
+                      <p className="text-sm text-[#c1caaf]">
+                        Contract strips and snapshots that feed forward curves into pricing — without a second spreadsheet.
+                      </p>
+                    </div>
+                    <span className="material-symbols-outlined shrink-0 text-[#aef833]" aria-hidden>
+                      query_stats
+                    </span>
                   </div>
-                  <p className="border-b border-[#424a35]/10 pb-2 text-xs text-white">Hedges and positions stay consistent across modules.</p>
-                  <p className="border-b border-[#424a35]/10 pb-2 text-xs text-white">Key inputs refresh together - no mismatched numbers.</p>
-                  <p className="text-xs text-white">Scenario views help you prepare for price moves.</p>
-                </div>
-                <span className="material-symbols-outlined text-right text-[#c1caaf]">show_chart</span>
-              </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <ul className="space-y-2 rounded-sm border border-[#424a35]/15 bg-[#070e1d]/40 p-4 text-sm text-[#dce2f7]/90">
+                      <li className="flex items-center justify-between gap-3">
+                        <span>Futures strip</span>
+                        <span className="font-headline text-[10px] font-bold uppercase tracking-widest text-[#aef833]">Curve</span>
+                      </li>
+                      <li className="flex items-center justify-between gap-3">
+                        <span>Vol surface</span>
+                        <span className="font-headline text-[10px] font-bold uppercase tracking-widest text-[#aef833]">IV reads</span>
+                      </li>
+                      <li className="flex items-center justify-between gap-3">
+                        <span>Aligned inputs</span>
+                        <span className="font-headline text-[10px] font-bold uppercase tracking-widest text-[#aef833]">One spine</span>
+                      </li>
+                    </ul>
+                    <div className="overflow-hidden rounded-sm border border-[#424a35]/15 bg-[#070e1d]">
+                      <img
+                        src={LANDING_SCREENSHOTS.dataTerminalFutures}
+                        alt="CommoHedge Data Terminal futures curve strip"
+                        width={1483}
+                        height={800}
+                        loading="lazy"
+                        decoding="async"
+                        className="aspect-[16/10] h-full w-full object-contain object-top"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-4 inline-flex items-center gap-2 font-headline text-xs font-bold uppercase tracking-widest text-[#aef833]">
+                    Open futures curve
+                    <span className="material-symbols-outlined text-sm transition-transform group-hover:translate-x-0.5" aria-hidden>
+                      arrow_forward
+                    </span>
+                  </p>
+                </article>
+              </Link>
+
+              <Link
+                to="/features/exposures-dashboard"
+                className="landing-reveal landing-glass-card group flex flex-col justify-between p-5 no-underline transition-[border-color] hover:border-[#aef833]/35 sm:p-6 md:min-h-[260px]"
+                style={{ transitionDelay: "200ms" }}
+              >
+                <article className="flex h-full flex-col">
+                  <span className="material-symbols-outlined mb-3 text-[#aef833] sm:mb-4" aria-hidden>
+                    dashboard
+                  </span>
+                  <h3 className="mb-1 font-headline text-[10px] font-bold uppercase tracking-widest text-[#c1caaf]">
+                    Commodity risk management
+                  </h3>
+                  <p className="font-headline text-2xl font-bold uppercase text-white sm:text-3xl">Exposures</p>
+                  <p className="mt-2 flex-1 text-sm text-[#c1caaf]">
+                    Net exposure, maturity buckets and hedge ratios before you size protection.
+                  </p>
+                  <p className="mt-4 inline-flex items-center gap-2 font-headline text-xs font-bold uppercase tracking-widest text-[#aef833]">
+                    Open exposures
+                    <span className="material-symbols-outlined text-sm transition-transform group-hover:translate-x-0.5" aria-hidden>
+                      arrow_forward
+                    </span>
+                  </p>
+                </article>
+              </Link>
+
+              <Link
+                to="/features/hedging-instruments"
+                className="landing-reveal landing-glass-card group flex flex-col justify-between border-l-4 border-[#aef833] p-5 no-underline transition-[border-color] hover:border-[#aef833]/60 sm:p-6 md:min-h-[260px]"
+                style={{ transitionDelay: "300ms" }}
+              >
+                <article className="flex h-full flex-col">
+                  <span className="material-symbols-outlined mb-3 text-[#aef833] sm:mb-4" aria-hidden>
+                    shield
+                  </span>
+                  <h3 className="mb-1 font-headline text-[10px] font-bold uppercase tracking-widest text-[#c1caaf]">
+                    Hedge book
+                  </h3>
+                  <p className="font-headline text-2xl font-bold uppercase text-white sm:text-3xl">Instruments</p>
+                  <p className="mt-2 flex-1 text-sm text-[#c1caaf]">
+                    Forwards, options and swaps in one blotter — filters, status and export-ready MTM.
+                  </p>
+                  <p className="mt-4 inline-flex items-center gap-2 font-headline text-xs font-bold uppercase tracking-widest text-[#aef833]">
+                    Open hedge book
+                    <span className="material-symbols-outlined text-sm transition-transform group-hover:translate-x-0.5" aria-hidden>
+                      arrow_forward
+                    </span>
+                  </p>
+                </article>
+              </Link>
             </div>
           </div>
         </section>
 
         {/* In-app screenshots */}
-        <section className="bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12">
+        <section className="landing-cv-auto bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12">
           <div className="mx-auto max-w-[1920px]">
             <div className="landing-reveal mb-10 max-w-3xl sm:mb-14">
               <p className="mb-3 font-headline text-[10px] font-bold uppercase tracking-[0.3em] text-[#aef833]">
@@ -865,42 +951,42 @@ const LandingPage = () => {
                   title: "Commodity pricers",
                   desc: "Price vanillas and exotics with a compact summary and payoff chart - consistent inputs across the app.",
                   src: LANDING_SCREENSHOTS.pricers,
-                  path: "/solutions/oil-energy",
+                  path: "/features/commodity-pricers",
                   icon: "calculate",
                 },
                 {
                   title: "Strategy builder",
                   desc: "Define hedging windows, position type, and model settings - with optional Data Terminal spot & IV sourcing.",
                   src: LANDING_SCREENSHOTS.strategyBuilder,
-                  path: "/blog/forwards-swaps-options-commodity-hedge-book",
+                  path: "/features/strategy-builder",
                   icon: "construction",
                 },
                 {
                   title: "Exposures dashboard",
                   desc: "Roll up subsidiary exposures, hedge ratios, and maturity buckets - with views by currency and maturity.",
                   src: LANDING_SCREENSHOTS.exposures,
-                  path: "/blog/building-commodity-hedge-policy",
+                  path: "/features/exposures-dashboard",
                   icon: "dashboard",
                 },
                 {
                   title: "Hedging instruments",
                   desc: "Manage forwards, options and swaps in one table - filters, status, and export-ready columns for reporting.",
                   src: LANDING_SCREENSHOTS.hedgingInstruments,
-                  path: "/blog/choose-commodity-hedging-software",
+                  path: "/features/hedging-instruments",
                   icon: "shield",
                 },
                 {
                   title: "Data Terminal - futures curve",
                   desc: "Browse futures contracts, search by maturity and refresh market snapshots - used to build the forward curve.",
                   src: LANDING_SCREENSHOTS.dataTerminalFutures,
-                  path: "/solutions/metals-mining",
+                  path: "/features/futures-curve",
                   icon: "query_stats",
                 },
                 {
                   title: "Data Terminal - vol surface 3D",
                   desc: "Explore the implied vol surface in 3D with strike/DTE interpolation - built for quick volatility reads.",
                   src: LANDING_SCREENSHOTS.dataTerminalVolSurface,
-                  path: "/solutions/agriculture",
+                  path: "/features/vol-surface",
                   icon: "surface",
                 },
               ].map((s, i) => (
@@ -911,7 +997,15 @@ const LandingPage = () => {
                   style={{ transitionDelay: `${i * 100}ms` }}
                 >
                   <div className="relative overflow-hidden">
-                    <img src={s.src} alt={s.title} className="aspect-[16/10] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" />
+                    <img
+                      src={s.src}
+                      alt={s.title}
+                      className="aspect-[16/9] w-full object-contain object-top bg-[#070e1d] transition-transform duration-700 group-hover:scale-[1.02]"
+                      width={960}
+                      height={600}
+                      loading="lazy"
+                      decoding="async"
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#070e1d] via-[#070e1d]/40 to-transparent opacity-90" />
                     <div className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-sm border border-[#aef833]/25 bg-[#070e1d]/70 backdrop-blur">
                       <span className="material-symbols-outlined text-[#aef833]">{s.icon}</span>
@@ -931,7 +1025,7 @@ const LandingPage = () => {
         </section>
 
         {/* Testimonials */}
-        <section className="relative overflow-hidden bg-[#070e1d] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-28" id="testimonials">
+        <section className="landing-cv-auto relative overflow-hidden bg-[#070e1d] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-28" id="testimonials">
           <div className="landing-spotlight absolute inset-0 opacity-40" />
           <div className="relative mx-auto max-w-[1920px]">
             <div className="landing-reveal mb-10 max-w-2xl sm:mb-14">
@@ -980,7 +1074,7 @@ const LandingPage = () => {
         </section>
 
         {/* Insights teaser */}
-        <section className="border-y border-[#424a35]/15 bg-[#070e1d] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-24" id="insights">
+        <section className="landing-cv-auto border-y border-[#424a35]/15 bg-[#070e1d] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-24" id="insights">
           <div className="mx-auto max-w-[1920px]">
             <div className="landing-reveal mb-10 flex flex-col items-start justify-between gap-6 sm:mb-12 md:flex-row md:items-end">
               <div className="max-w-2xl">
@@ -1022,45 +1116,35 @@ const LandingPage = () => {
           </div>
         </section>
 
-        {/* FAQ */}
-        <section className="bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-28" id="faq">
+        {/* FAQ — native details (MWG accordion); non-exclusive so multiple answers can stay open */}
+        <section className="landing-cv-auto bg-[#0c1322] px-4 py-16 sm:px-6 sm:py-20 md:px-12 md:py-28" id="faq" aria-labelledby="faq-heading">
           <div className="mx-auto max-w-3xl">
             <div className="landing-reveal mb-10 text-center sm:mb-14">
               <p className="mb-3 font-headline text-[10px] font-bold uppercase tracking-[0.3em] text-[#aef833]">
                 FAQ
               </p>
-              <h2 className="font-headline text-3xl font-bold uppercase tracking-tighter text-white sm:text-4xl md:text-5xl">
+              <h2 id="faq-heading" className="font-headline text-3xl font-bold uppercase tracking-tighter text-white sm:text-4xl md:text-5xl">
                 Quick answers <br className="hidden sm:block" /> for the desk.
               </h2>
             </div>
             <div className="space-y-3">
-              {faqs.map((faq, i) => {
-                const isOpen = openFaq === i;
-                return (
-                  <div key={i} className="landing-reveal landing-glass-card overflow-hidden rounded-sm">
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between p-5 text-left"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? null : i)}
-                    >
-                      <span className="pr-4 font-headline text-sm font-bold text-white md:text-base">{faq.q}</span>
-                      {isOpen ? <ChevronUp className="h-5 w-5 shrink-0 text-[#aef833]" /> : <ChevronDown className="h-5 w-5 shrink-0 text-[#c1caaf]" />}
-                    </button>
-                    <p
-                      className={`border-t border-[#424a35]/10 px-5 pb-5 pt-0 text-sm leading-relaxed text-[#c1caaf] ${isOpen ? "" : "sr-only"}`}
-                    >
-                      {faq.a}
-                    </p>
-                  </div>
-                );
-              })}
+              {faqs.map((faq, i) => (
+                <details key={i} className="landing-reveal landing-faq-item landing-glass-card group overflow-hidden rounded-sm">
+                  <summary className="flex cursor-pointer list-none items-center justify-between p-5 text-left font-headline text-sm font-bold text-white marker:content-none md:text-base [&::-webkit-details-marker]:hidden">
+                    <span className="pr-4">{faq.q}</span>
+                    <ChevronDown className="h-5 w-5 shrink-0 text-[#c1caaf] transition-transform group-open:rotate-180 group-open:text-[#aef833]" aria-hidden />
+                  </summary>
+                  <p className="border-t border-[#424a35]/10 px-5 pb-5 pt-4 text-sm leading-relaxed text-[#c1caaf]">
+                    {faq.a}
+                  </p>
+                </details>
+              ))}
             </div>
           </div>
         </section>
 
         {/* CTA */}
-        <section className="relative overflow-hidden bg-[#0c1322] px-4 py-20 sm:px-6 sm:py-24 md:px-12 md:py-32">
+        <section className="landing-cv-auto relative overflow-hidden bg-[#0c1322] px-4 py-20 sm:px-6 sm:py-24 md:px-12 md:py-32">
           <div className="pointer-events-none absolute inset-0">
             <div className="landing-grid absolute inset-0 opacity-40" />
             <div className="absolute left-1/2 top-1/2 h-[600px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,#aef833_0%,transparent_60%)] opacity-15" />
@@ -1106,9 +1190,8 @@ const LandingPage = () => {
           <div className="col-span-2 sm:col-span-4 lg:col-span-5">
             <div className="mb-3 flex items-center gap-3">
               <BrandLogo
-                variant="dark"
                 decorative
-                className="h-10 w-10 rounded-sm bg-gradient-to-br from-[#aef833] to-[#93db04] p-2"
+                className="h-11 w-11 rounded-full sm:h-12 sm:w-12"
               />
               <span className="font-headline text-base font-bold uppercase tracking-widest text-white">{BRAND.name}</span>
             </div>
@@ -1179,8 +1262,38 @@ const LandingPage = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/commodity-pricers" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
-                  Commodity Pricers
+                <Link to="/commodity-hedging-software" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Commodity hedging software
+                </Link>
+              </li>
+              <li>
+                <Link to="/commodity-risk-management-software" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Risk management software
+                </Link>
+              </li>
+              <li>
+                <Link to="/commodity-pricing-software" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Pricing software
+                </Link>
+              </li>
+              <li>
+                <Link to="/oil-hedging-software" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Oil hedging software
+                </Link>
+              </li>
+              <li>
+                <Link to="/metals-hedging" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Metals hedging
+                </Link>
+              </li>
+              <li>
+                <Link to="/agricultural-hedging" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Agricultural hedging
+                </Link>
+              </li>
+              <li>
+                <Link to="/commodity-prices" className="font-headline text-[11px] uppercase tracking-widest text-[#aeb5c5] transition-colors hover:text-white">
+                  Commodity Prices
                 </Link>
               </li>
               <li>

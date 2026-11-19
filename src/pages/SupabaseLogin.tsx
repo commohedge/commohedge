@@ -1,23 +1,21 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
-import { Alert, AlertDescription } from "../components/ui/alert";
+import React, { useState, useEffect, useId } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "../hooks/use-toast";
 import { useSupabaseAuth } from "../hooks/useSupabaseAuth";
 import { BRAND } from "@/constants/branding";
 import { BrandLogo } from "@/components/BrandLogo";
 import "@/styles/landing-terminal.css";
-import { Mail, Lock, Eye, EyeOff, Chrome, Apple, ArrowLeft, Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
+
+const fieldClass =
+  "w-full rounded-sm border border-[#424a35]/40 bg-[#070e1d] px-3 py-2.5 text-sm text-white placeholder:text-[#8c947b]/70 transition-colors focus:border-[#aef833]/45 focus:outline-none focus:ring-2 focus:ring-[#aef833]/20";
 
 const SupabaseLogin: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { isAuthenticated, user, isLoading, signIn, signUp, signInWithGoogle, resetPassword } = useSupabaseAuth();
+  const headingId = useId();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,21 +23,17 @@ const SupabaseLogin: React.FC = () => {
   const [error, setError] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
   const [name, setName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const role = "Risk Manager";
 
   useEffect(() => {
     const mode = searchParams.get("mode");
-    if (mode === "signup") {
-      setIsSignUp(true);
-    } else if (mode === "login") {
-      setIsSignUp(false);
-    }
+    if (mode === "signup") setIsSignUp(true);
+    else if (mode === "login") setIsSignUp(false);
   }, [searchParams]);
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      navigate("/dashboard");
-    }
+    if (isAuthenticated && user) navigate("/dashboard");
   }, [isAuthenticated, user, navigate]);
 
   const handleEmailAuth = async (e: React.FormEvent) => {
@@ -50,17 +44,16 @@ const SupabaseLogin: React.FC = () => {
       setError("Please fill in all fields");
       return;
     }
-
     if (isSignUp && !name.trim()) {
       setError("Please enter your full name");
       return;
     }
-
     if (password.length < 6) {
       setError("Password must be at least 6 characters long");
       return;
     }
 
+    setSubmitting(true);
     try {
       let result;
       if (isSignUp) {
@@ -70,34 +63,28 @@ const SupabaseLogin: React.FC = () => {
             title: "Sign up successful",
             description: result.message || "Check your email to confirm your account",
           });
-
           if (result.user?.email_confirmed_at) {
-            setTimeout(() => {
-              navigate("/dashboard");
-            }, 2000);
+            setTimeout(() => navigate("/dashboard"), 2000);
           }
         }
       } else {
         result = await signIn(email, password);
-        if (result.success) {
-          navigate("/dashboard");
-        }
+        if (result.success) navigate("/dashboard");
       }
 
-      if (!result.success) {
-        setError(result.error || "Something went wrong");
-      }
+      if (!result.success) setError(result.error || "Something went wrong");
     } catch {
       setError("An unexpected error occurred");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleGoogleAuth = async () => {
+    setError("");
     try {
       const result = await signInWithGoogle();
-      if (!result.success) {
-        setError(result.error || "Google sign-in error");
-      }
+      if (!result.success) setError(result.error || "Google sign-in error");
     } catch {
       setError("Google sign-in error");
     }
@@ -108,7 +95,6 @@ const SupabaseLogin: React.FC = () => {
       setError("Please enter your email first");
       return;
     }
-
     try {
       const result = await resetPassword(email);
       if (result.success) {
@@ -127,216 +113,240 @@ const SupabaseLogin: React.FC = () => {
   if (isLoading) {
     return (
       <div className="landing-terminal-root dark flex min-h-screen items-center justify-center bg-[#0c1322] text-[#dce2f7]">
-        <div className="flex items-center gap-2 font-headline">
-          <Loader2 className="h-6 w-6 animate-spin text-[#aef833]" />
+        <div className="flex items-center gap-2 font-headline text-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-[#aef833]" aria-hidden />
           <span>Checking session…</span>
         </div>
       </div>
     );
   }
 
+  const busy = isLoading || submitting;
+
   return (
     <div className="landing-terminal-root dark relative min-h-screen overflow-hidden bg-[#0c1322] text-[#dce2f7]">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 right-0 h-96 w-96 rounded-full bg-[#aef833]/10 blur-3xl" />
-        <div className="absolute -bottom-40 left-0 h-96 w-96 rounded-full bg-[#93db04]/5 blur-3xl" />
-        <div
-          className="absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage: "url(https://www.transparenttextures.com/patterns/carbon-fibre.png)",
-          }}
-        />
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="landing-grid absolute inset-0 opacity-40" />
+        <div className="landing-spotlight absolute inset-0 opacity-50" />
       </div>
 
-      <div className="relative mx-auto flex w-full max-w-md flex-col items-stretch px-4 pb-10 pt-6 sm:px-6 sm:pt-10">
-        <Button
-          variant="ghost"
+      <div className="relative mx-auto flex w-full max-w-[420px] flex-col px-4 pb-12 pt-6 sm:px-6 sm:pt-10">
+        <button
+          type="button"
           onClick={() => navigate("/")}
-          className="mb-5 -ml-2 w-fit font-headline text-xs font-bold uppercase tracking-wider text-[#c1caaf] hover:bg-white/5 hover:text-white sm:mb-6"
+          className="mb-8 inline-flex w-fit items-center gap-2 font-headline text-[11px] font-bold uppercase tracking-[0.18em] text-[#8c947b] transition-colors hover:text-white"
         >
-          <ArrowLeft className="mr-2 h-4 w-4" />
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
           Back to home
-        </Button>
+        </button>
 
-        <Card className="landing-glass-card border border-[#424a35]/25 bg-[#141b2b]/70 shadow-2xl backdrop-blur-xl">
-          <CardHeader className="space-y-4 text-center">
-            <div className="flex justify-center">
-              <BrandLogo
-                variant="dark"
-                decorative
-                className="h-16 w-16 rounded-sm bg-gradient-to-br from-[#aef833] to-[#93db04] p-3 shadow-lg shadow-[#aef833]/20"
+        <header className="mb-8">
+          <div className="mb-5 flex items-center gap-3">
+            <BrandLogo
+              decorative
+              className="h-11 w-11 rounded-full"
+            />
+            <div className="min-w-0">
+              <p className="truncate font-headline text-sm font-bold uppercase tracking-widest text-white">
+                {BRAND.name}
+              </p>
+              <p className="truncate text-[11px] text-[#8c947b]">{BRAND.tagline}</p>
+            </div>
+          </div>
+          <h1 id={headingId} className="font-headline text-2xl font-bold uppercase tracking-tight text-white sm:text-3xl">
+            {isSignUp ? "Create account" : "Client login"}
+          </h1>
+          <p className="mt-2 text-sm text-[#c1caaf]">
+            {isSignUp
+              ? "Request terminal credentials for your desk."
+              : "Sign in to the hedging terminal."}
+          </p>
+        </header>
+
+        <div className="landing-hairline rounded-sm border border-[#424a35]/25 bg-[#0c1322]/80 p-5 sm:p-6">
+          {error ? (
+            <div
+              role="alert"
+              className="mb-5 border border-red-500/30 bg-red-950/30 px-3 py-2.5 text-sm text-red-100"
+            >
+              {error}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={handleGoogleAuth}
+            disabled={busy}
+            className="flex w-full items-center justify-center gap-2 rounded-sm border border-[#424a35]/40 bg-[#141b2b] px-4 py-2.5 font-headline text-xs font-bold uppercase tracking-widest text-white transition-colors hover:border-[#424a35]/60 hover:bg-[#1b2333] disabled:opacity-60"
+          >
+            <GoogleMark />
+            Continue with Google
+          </button>
+
+          <div className="my-5 flex items-center gap-3" aria-hidden>
+            <div className="h-px flex-1 bg-[#424a35]/35" />
+            <span className="font-headline text-[10px] uppercase tracking-[0.2em] text-[#8c947b]">or</span>
+            <div className="h-px flex-1 bg-[#424a35]/35" />
+          </div>
+
+          <form
+            onSubmit={handleEmailAuth}
+            className="space-y-4"
+            aria-labelledby={headingId}
+            autoComplete="on"
+          >
+            {isSignUp ? (
+              <div className="space-y-1.5">
+                <label htmlFor="full-name" className="font-headline text-[10px] font-bold uppercase tracking-[0.18em] text-[#8c947b]">
+                  Full name
+                </label>
+                <input
+                  id="full-name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={fieldClass}
+                  placeholder="Jane Doe"
+                  required={isSignUp}
+                />
+              </div>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <label htmlFor="email" className="font-headline text-[10px] font-bold uppercase tracking-[0.18em] text-[#8c947b]">
+                Work email
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={fieldClass}
+                placeholder="name@company.com"
+                required
               />
             </div>
 
-            <div>
-              <CardTitle className="font-headline text-2xl font-bold tracking-tight text-white">
-                {isSignUp ? "Create an account" : "Sign in"}
-              </CardTitle>
-              <CardDescription className="text-[#c1caaf]">
-                {isSignUp
-                  ? `${BRAND.name} — ${BRAND.tagline}`
-                  : `Access the ${BRAND.name} terminal`}
-              </CardDescription>
-            </div>
-
-            <div className="flex justify-center gap-2">
-              <Badge variant="outline" className="border-[#aef833]/35 font-headline text-[10px] uppercase tracking-wider text-[#aef833]">
-                <CheckCircle className="mr-1 h-3 w-3" />
-                Secure
-              </Badge>
-              <Badge variant="outline" className="border-[#424a35]/50 font-headline text-[10px] uppercase tracking-wider text-[#aeb5c5]">
-                Supabase Auth
-              </Badge>
-            </div>
-          </CardHeader>
-
-          <CardContent className="space-y-6">
-            {error && (
-              <Alert variant="destructive" className="border-red-500/40 bg-red-950/40 text-red-100">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <div className="space-y-3">
-              <Button
-                onClick={handleGoogleAuth}
-                variant="outline"
-                className="w-full border-[#424a35]/40 bg-[#070e1d]/80 font-headline text-sm text-white hover:bg-[#232a3a] hover:text-white"
-                disabled={isLoading}
-              >
-                <Chrome className="mr-2 h-5 w-5" />
-                Continue with Google
-              </Button>
-
-              <Button
-                variant="outline"
-                className="w-full border-[#424a35]/30 bg-[#070e1d]/50 font-headline text-sm text-[#aeb5c5]"
-                disabled
-              >
-                <Apple className="mr-2 h-5 w-5" />
-                Apple
-                <Badge variant="secondary" className="ml-2 text-[10px]">
-                  Coming soon
-                </Badge>
-              </Button>
-            </div>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#424a35]/30" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-[#141b2b]/90 px-2 font-headline uppercase tracking-widest text-[#8c947b]">or</span>
-              </div>
-            </div>
-
-            <form onSubmit={handleEmailAuth} className="space-y-4">
-              {isSignUp && (
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="font-headline text-xs uppercase tracking-wide text-[#c1caaf]">
-                    Full name
-                  </Label>
-                  <Input
-                    id="name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="rounded-sm border-[#424a35]/40 bg-[#070e1d] text-white placeholder:text-[#8c947b]/80 focus-visible:ring-[#aef833]/40"
-                    placeholder="Your name"
-                    required={isSignUp}
-                  />
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="email" className="font-headline text-xs uppercase tracking-wide text-[#c1caaf]">
-                  Email
-                </Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8c947b]" />
-                  <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="rounded-sm border-[#424a35]/40 bg-[#070e1d] pl-10 text-white placeholder:text-[#8c947b]/80 focus-visible:ring-[#aef833]/40"
-                    placeholder="vous@entreprise.com"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password" className="font-headline text-xs uppercase tracking-wide text-[#c1caaf]">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="password" className="font-headline text-[10px] font-bold uppercase tracking-[0.18em] text-[#8c947b]">
                   Password
-                </Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8c947b]" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="rounded-sm border-[#424a35]/40 bg-[#070e1d] pl-10 pr-10 text-white placeholder:text-[#8c947b]/80 focus-visible:ring-[#aef833]/40"
-                    placeholder="••••••••"
-                    required
-                  />
-                  <Button
+                </label>
+                {!isSignUp ? (
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-0 top-0 h-full px-3 text-[#8c947b] hover:bg-transparent hover:text-white"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
-              </div>
-
-              {!isSignUp && (
-                <div className="text-right">
-                  <Button
-                    type="button"
-                    variant="link"
                     onClick={handleForgotPassword}
-                    className="h-auto p-0 font-headline text-xs uppercase tracking-wide text-[#aef833] hover:text-[#dce2f7]"
+                    className="font-headline text-[10px] font-bold uppercase tracking-widest text-[#aef833] hover:text-white"
                   >
                     Forgot password?
-                  </Button>
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="landing-btn-industrial landing-industrial-gradient w-full rounded-sm font-headline font-bold uppercase tracking-widest text-[#213600] hover:brightness-110"
-              >
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {isSignUp ? "Create account" : "Sign in"}
-              </Button>
-            </form>
-
-            <div className="text-center">
-              <Button
-                type="button"
-                variant="link"
-                onClick={() => {
-                  setIsSignUp(!isSignUp);
-                  setError("");
-                }}
-                className="h-auto p-0 font-headline text-xs text-[#aeb5c5] hover:text-white"
-              >
-                {isSignUp ? "Already have an account? Sign in" : "No account yet? Sign up"}
-              </Button>
+                  </button>
+                ) : null}
+              </div>
+              <div className="relative">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${fieldClass} pr-11`}
+                  placeholder="••••••••"
+                  required
+                  minLength={6}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-0 top-0 inline-flex h-full items-center px-3 text-[#8c947b] hover:text-white"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+                </button>
+              </div>
             </div>
-          </CardContent>
-        </Card>
 
-        <p className="mt-8 text-center font-headline text-[10px] uppercase tracking-widest text-[#424a35]">{BRAND.copyrightLine}</p>
+            <button
+              type="submit"
+              disabled={busy}
+              className="landing-btn-industrial landing-industrial-gradient mt-2 flex w-full items-center justify-center px-4 py-3 font-headline text-xs font-bold uppercase tracking-[0.18em] text-[#213600] transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+              {isSignUp ? "Create account" : "Sign in"}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-xs text-[#8c947b]">
+            {isSignUp ? "Already have an account?" : "Need access?"}{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setIsSignUp(!isSignUp);
+                setError("");
+                navigate(isSignUp ? "/login" : "/login?mode=signup", { replace: true });
+              }}
+              className="font-headline text-[11px] font-bold uppercase tracking-widest text-[#aef833] hover:text-white"
+            >
+              {isSignUp ? "Sign in" : "Create account"}
+            </button>
+          </p>
+        </div>
+
+        <p className="mt-6 text-center text-[11px] leading-relaxed text-[#8c947b]">
+          By continuing you agree to our{" "}
+          <Link to="/terms" className="text-[#c1caaf] underline-offset-2 hover:text-[#aef833] hover:underline">
+            Terms
+          </Link>
+          ,{" "}
+          <Link to="/privacy" className="text-[#c1caaf] underline-offset-2 hover:text-[#aef833] hover:underline">
+            Privacy
+          </Link>
+          {" "}and{" "}
+          <Link to="/disclosure" className="text-[#c1caaf] underline-offset-2 hover:text-[#aef833] hover:underline">
+            Disclosure
+          </Link>
+          .
+        </p>
+
+        <p className="mt-8 text-center font-headline text-[10px] uppercase tracking-widest text-[#424a35]">
+          {BRAND.copyrightLine}
+        </p>
       </div>
     </div>
   );
 };
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
+        opacity=".9"
+      />
+      <path
+        fill="currentColor"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        opacity=".7"
+      />
+      <path
+        fill="currentColor"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        opacity=".55"
+      />
+      <path
+        fill="currentColor"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        opacity=".4"
+      />
+    </svg>
+  );
+}
 
 export default SupabaseLogin;

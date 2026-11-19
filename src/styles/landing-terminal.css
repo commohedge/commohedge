@@ -29,6 +29,18 @@
   animation: landing-ticker 30s linear infinite;
 }
 
+.landing-terminal-root .landing-ticker-content.landing-ticker-paused {
+  animation-play-state: paused;
+}
+
+.landing-terminal-root .landing-faq-item > summary {
+  outline-offset: 2px;
+}
+
+.landing-terminal-root .landing-faq-item[open] > summary {
+  color: #fff;
+}
+
 @keyframes landing-ticker {
   0% {
     transform: translateX(0);
@@ -38,6 +50,7 @@
   }
 }
 
+/* Reveal fallback (IO / class) — overridden by scroll-driven when supported */
 .landing-terminal-root .landing-reveal {
   opacity: 0;
   transform: translateY(30px);
@@ -63,22 +76,9 @@
   }
 }
 
-.landing-terminal-root .landing-floating-vessel {
-  animation: landing-floating-vessel 6s ease-in-out infinite;
-}
-
-@keyframes landing-floating-vessel {
-  0%,
-  100% {
-    transform: scale(1.1) translateY(0);
-  }
-  50% {
-    transform: scale(1.1) translateY(-15px);
-  }
-}
-
 .landing-terminal-root .landing-progress-bar {
   width: 0%;
+  transform-origin: left center;
   transition: width 1.5s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
@@ -86,18 +86,90 @@
   width: 70%;
 }
 
-.landing-terminal-root .hero-glow-container:hover .landing-hero-img {
-  transform: scale(1.15) !important;
-  filter: brightness(1.1) contrast(1.1) drop-shadow(0 0 30px rgba(174, 248, 51, 0.2));
-}
-
 .landing-terminal-root .landing-hero-img {
-  transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 1.2s ease;
+  will-change: transform;
+  transition: filter 1.2s ease;
 }
 
 /* Make the freight photo read better under overlays */
 .landing-terminal-root #landing-hero-img {
   filter: brightness(1.12) contrast(1.06) saturate(1.05);
+}
+
+.landing-terminal-root .hero-glow-container:hover .landing-hero-img {
+  filter: brightness(1.18) contrast(1.08) saturate(1.06) drop-shadow(0 0 30px rgba(174, 248, 51, 0.2));
+}
+
+/*
+ * Modern path: CSS Scroll-Driven Animations (MWG parallax + scroll-entry-exit).
+ * Declared after fallbacks; animation-timeline/range MUST follow the animation shorthand.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes landing-reveal-in {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+    }
+
+    @keyframes landing-hero-parallax {
+      from {
+        transform: scale(1.12) translateY(0);
+      }
+      to {
+        transform: scale(1.12) translateY(18%);
+      }
+    }
+
+    @keyframes landing-progress-in {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .landing-terminal-root .landing-reveal {
+      opacity: 1;
+      transform: none;
+      transition: none;
+      animation: landing-reveal-in auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+
+    .landing-terminal-root .landing-reveal.landing-reveal-active {
+      /* Above-the-fold items stay settled; SDA still owns below-fold siblings */
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+
+    .landing-terminal-root .landing-progress-bar {
+      width: 70%;
+      transition: none;
+      transform: scaleX(0);
+      animation: landing-progress-in auto linear both;
+      animation-timeline: view();
+      animation-range: entry 15% entry 70%;
+    }
+
+    .landing-terminal-root .hero-glow-container {
+      overflow: clip;
+      view-timeline-name: --landing-hero;
+      view-timeline-axis: block;
+    }
+
+    .landing-terminal-root .landing-hero-img {
+      transform: scale(1.12);
+      animation: landing-hero-parallax linear both;
+      animation-timeline: --landing-hero;
+      /* Parallax while the hero leaves the viewport */
+      animation-range: exit 0% exit 100%;
+    }
+  }
 }
 
 .landing-terminal-root .landing-tilt-card {
@@ -183,25 +255,48 @@
   background: linear-gradient(90deg, transparent, rgba(174, 248, 51, 0.2), transparent);
 }
 
+/* Below-fold sections: skip layout/paint until near viewport (MWG defer-rendering-heavy-content) */
+.landing-terminal-root .landing-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 720px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-terminal-root .landing-preview {
     box-shadow: 0 12px 40px -16px rgba(0, 0, 0, 0.5);
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
   .landing-terminal-root .landing-ticker-content,
   .landing-terminal-root .landing-floating-ui,
-  .landing-terminal-root .landing-floating-vessel {
+  .landing-terminal-root .landing-reveal,
+  .landing-terminal-root .landing-progress-bar,
+  .landing-terminal-root .landing-hero-img {
     animation: none !important;
   }
 
   .landing-terminal-root .landing-reveal {
     opacity: 1;
     transform: none;
+    transition: none;
   }
 
   .landing-terminal-root .landing-progress-bar {
     width: 70%;
+    transform: none;
+  }
+
+  .landing-terminal-root .landing-hero-img {
+    transform: none;
+    will-change: auto;
+  }
+
+  .landing-terminal-root .landing-tilt-card,
+  .landing-terminal-root .hero-glow-container:hover .landing-hero-img {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .landing-terminal-root .hero-glow-container:hover .landing-hero-img {
+    filter: brightness(1.12) contrast(1.06) saturate(1.05);
   }
 }

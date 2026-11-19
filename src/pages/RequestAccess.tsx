@@ -120,9 +120,8 @@ const RequestAccess: React.FC = () => {
           <div className="border-b border-[#424a35]/15 p-5 sm:p-7 md:p-8">
             <div className="flex items-start gap-3 sm:items-center sm:gap-4">
               <BrandLogo
-                variant="dark"
                 decorative
-                className="h-12 w-12 shrink-0 rounded-sm bg-gradient-to-br from-[#aef833] to-[#93db04] p-2.5 sm:h-14 sm:w-14 sm:p-3"
+                className="h-12 w-12 shrink-0 rounded-full sm:h-14 sm:w-14"
               />
               <div className="min-w-0">
                 <p className="mb-1 font-headline text-[10px] font-bold uppercase tracking-[0.25em] text-[#aef833]">
@@ -408,7 +407,11 @@ const RequestAccess: React.FC = () => {
                   Your information is used only to evaluate access and contact you about {BRAND.name}. We
                   do not sell lead data. See our{" "}
                   <Link to="/privacy" className="text-[#aef833] hover:underline">
-                    Privacy policy
+                    Privacy Policy
+                  </Link>{" "}
+                  and{" "}
+                  <Link to="/terms" className="text-[#aef833] hover:underline">
+                    Terms of Use
                   </Link>
                   .
                 </p>
