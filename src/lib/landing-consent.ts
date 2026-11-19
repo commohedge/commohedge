@@ -85,6 +85,7 @@ export function isLandingPublicPath(pathname: string): boolean {
     return true;
   }
   if (pathname.startsWith("/features/")) return true;
+  if (pathname === "/press") return true;
   if (pathname === "/terms" || pathname === "/disclosure") return true;
   if (pathname.startsWith("/solutions/")) return true;
   if (pathname === "/login" || pathname === "/supabase-login") return true;

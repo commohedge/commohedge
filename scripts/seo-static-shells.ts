@@ -226,6 +226,22 @@ function noscriptFor(seo: PageSeo): string {
 </noscript>`;
   }
 
+  if (seo.path === "/press") {
+    return `<noscript>
+  <article>
+    <h1>Press &amp; media kit</h1>
+    <p>${escapeHtml(seo.description)}</p>
+    <ul>
+      <li><a href="${SITE_ORIGIN}/commodity-hedging-software">Commodity hedging software</a></li>
+      <li><a href="${SITE_ORIGIN}/commodity-prices">Commodity prices</a></li>
+      <li><a href="${SITE_ORIGIN}/blog/choose-commodity-hedging-software">Buyer&apos;s checklist</a></li>
+      <li><a href="${SITE_ORIGIN}/blog/case-study-wheat-buyer-hedge-h1-2026">Case study</a></li>
+    </ul>
+    <p><a href="mailto:contact@commohedge.com">contact@commohedge.com</a></p>
+  </article>
+</noscript>`;
+  }
+
   if (seo.path === "/commodity-pricers") {
     return `<noscript>
   <article>
@@ -392,6 +408,7 @@ function sitemapPriority(pathName: string): string {
   if (pathName.startsWith("/blog")) return "0.85";
   if (pathName === "/commodity-prices") return "0.85";
   if (pathName === "/request-access") return "0.8";
+  if (pathName === "/press") return "0.7";
   if (pathName === "/privacy" || pathName === "/cookies" || pathName === "/terms" || pathName === "/disclosure") {
     return "0.5";
   }

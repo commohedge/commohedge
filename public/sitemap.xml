@@ -31,6 +31,11 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://www.commohedge.com/press</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://www.commohedge.com/commodity-hedging-software</loc>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>

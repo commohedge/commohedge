@@ -13,6 +13,7 @@ Allow: /oil-hedging-software
 Allow: /metals-hedging
 Allow: /agricultural-hedging
 Allow: /features/
+Allow: /press
 
 Disallow: /login
 Disallow: /supabase-login

@@ -53,6 +53,7 @@ const BlogArticle = lazy(() => import("./pages/BlogArticle"));
 const CommodityPrices = lazy(() => import("./pages/CommodityPrices"));
 const CommercialLandingPage = lazy(() => import("./pages/CommercialLandingPage"));
 const FeaturePage = lazy(() => import("./pages/FeaturePage"));
+const PressPage = lazy(() => import("./pages/PressPage"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Cookies = lazy(() => import("./pages/Cookies"));
 const Terms = lazy(() => import("./pages/Terms"));
@@ -153,6 +154,7 @@ const App = () => {
             <Route path="/metals-hedging" element={<CommercialLandingPage />} />
             <Route path="/agricultural-hedging" element={<CommercialLandingPage />} />
             <Route path="/features/:slug" element={<FeaturePage />} />
+            <Route path="/press" element={<PressPage />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/cookies" element={<Cookies />} />
             <Route path="/terms" element={<Terms />} />

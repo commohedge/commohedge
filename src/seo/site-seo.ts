@@ -62,6 +62,12 @@ const PUBLIC_SEO: Record<string, PageSeo> = {
     path: "/disclosure",
     robots: "index, follow",
   },
+  "/press": {
+    title: `Press & Media Kit | ${BRAND.name}`,
+    description: `Official ${BRAND.name} press kit — company boilerplate, brand assets, linkable product pages and guest-article angles for commodity hedging software.`,
+    path: "/press",
+    robots: "index, follow",
+  },
   ...Object.fromEntries(COMMERCIAL_LANDING_LIST.map((p) => [p.path, p.seo])),
   ...Object.fromEntries(FEATURE_LIST.map((f) => [f.path, f.seo])),
   "/commodity-prices": {

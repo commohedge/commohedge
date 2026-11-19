@@ -23,6 +23,7 @@ const moreLinks: { name: string; href: string }[] = [
   { name: "Oil & energy desk", href: "/solutions/oil-energy" },
   { name: "Metals & mining desk", href: "/solutions/metals-mining" },
   { name: "Agriculture desk", href: "/solutions/agriculture" },
+  { name: "Press kit", href: "/press" },
   { name: "FAQ", href: "/#faq" },
   { name: "Contact", href: "/#contact" },
 ];
