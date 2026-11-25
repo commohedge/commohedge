@@ -34,7 +34,7 @@ const PUBLIC_SEO: Record<string, PageSeo> = {
   "/": DEFAULT_PUBLIC,
   "/request-access": {
     title: `Request access | ${BRAND.name}`,
-    description: `Request access to ${BRAND.name} — commodity & FX hedging terminal for pricing, exposures and strategy workflows.`,
+    description: `Request access to ${BRAND.name} — institutional commodity & FX hedging terminal for pricing, exposures, strategy builder and guided desk onboarding.`,
     path: "/request-access",
     robots: "index, follow",
   },

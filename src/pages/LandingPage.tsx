@@ -444,9 +444,14 @@ const LandingPage = () => {
           <div className="relative z-10 mx-auto grid w-full max-w-[1920px] grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="landing-reveal landing-reveal-active lg:col-span-7 xl:col-span-7">
               <h1 className="mb-4 font-headline text-[2.5rem] font-bold uppercase leading-[0.95] tracking-tighter text-white sm:mb-5 sm:text-7xl sm:leading-[0.88] md:text-8xl lg:text-[7.5rem] xl:text-[9rem]">
-                {BRAND.heroLine1} <br />{" "}
-                <span className="bg-gradient-to-br from-[#aef833] to-[#93db04] bg-clip-text text-transparent">
-                  {BRAND.heroLine2}
+                <span className="sr-only">
+                  CommoHedge — Commodity and FX hedging terminal
+                </span>
+                <span aria-hidden="true">
+                  {BRAND.heroLine1} <br />{" "}
+                  <span className="bg-gradient-to-br from-[#aef833] to-[#93db04] bg-clip-text text-transparent">
+                    {BRAND.heroLine2}
+                  </span>
                 </span>
               </h1>
               <p className="mb-4 max-w-2xl font-headline text-base font-medium leading-snug text-[#dce2f7] sm:mb-5 sm:text-lg md:text-xl">

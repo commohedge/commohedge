@@ -128,13 +128,48 @@ const RequestAccess: React.FC = () => {
                   Desk onboarding
                 </p>
                 <h1 className="font-headline text-xl font-bold tracking-tight text-white sm:text-2xl md:text-3xl">
-                  Request access
+                  Request access to CommoHedge
                 </h1>
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#c1caaf]">
                   Share a few details about your desk. Our team reviews every request and follows up
-                  with next steps for a guided trial.
+                  with next steps for a guided trial of the commodity &amp; FX hedging terminal.
                 </p>
               </div>
+            </div>
+          </div>
+
+          <div className="border-b border-[#424a35]/15 px-5 py-5 sm:px-7 sm:py-6 md:px-8">
+            <p className="text-sm leading-relaxed text-[#c1caaf]">
+              {BRAND.name} is built for treasury, trading and risk teams that need one institutional-grade
+              pricing spine across commodity and FX hedges — from daily desk monitoring to board-ready
+              risk reviews. Completing this form starts a short onboarding conversation; there is no
+              credit card required to request access.
+            </p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              {[
+                {
+                  title: "Who it is for",
+                  text: "Treasurers, commodity traders, risk managers and CFOs hedging energy, metals, agriculture or FX.",
+                },
+                {
+                  title: "What you explore",
+                  text: "Pricers, exposures, hedging instruments, strategy builder and market intelligence on one terminal.",
+                },
+                {
+                  title: "What happens next",
+                  text: "We typically respond within one business day with access details or a short scoping call.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-sm border border-[#424a35]/20 bg-[#070e1d]/40 px-3 py-3"
+                >
+                  <h2 className="font-headline text-[10px] font-bold uppercase tracking-[0.2em] text-[#aef833]">
+                    {item.title}
+                  </h2>
+                  <p className="mt-2 text-xs leading-relaxed text-[#c1caaf]">{item.text}</p>
+                </div>
+              ))}
             </div>
           </div>
 

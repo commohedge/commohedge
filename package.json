@@ -8,6 +8,7 @@
     "build": "vite build && npx tsx scripts/seo-static-shells.ts",
     "build:dev": "vite build --mode development",
     "seo:shells": "npx tsx scripts/seo-static-shells.ts",
+    "seo:indexnow": "npx tsx scripts/indexnow-submit.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },

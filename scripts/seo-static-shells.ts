@@ -120,7 +120,8 @@ function applySeoHead(html: string, seo: PageSeo): string {
   return out;
 }
 
-function noscriptFor(seo: PageSeo): string {
+/** Crawlable body copy (not <noscript>) so Bing/SEO scanners see a real <h1> in <body>. */
+function crawlerArticleFor(seo: PageSeo): string {
   const commercial = Object.values(COMMERCIAL_LANDINGS).find((s) => s.path === seo.path);
   if (commercial) {
     const features = commercial.features.map((f) => `<li><strong>${escapeHtml(f.title)}</strong> — ${escapeHtml(f.text)}</li>`).join("");
@@ -128,8 +129,7 @@ function noscriptFor(seo: PageSeo): string {
     const faqs = commercial.faqs
       .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
       .join("");
-    return `<noscript>
-  <article>
+    return `<article>
     <h1>${escapeHtml(commercial.h1)}</h1>
     <p>${escapeHtml(commercial.lead)}</p>
     <h2>Features</h2>
@@ -139,8 +139,7 @@ function noscriptFor(seo: PageSeo): string {
     <h2>FAQ</h2>
     ${faqs}
     <p><a href="${SITE_ORIGIN}/request-access">Request access</a> · <a href="${SITE_ORIGIN}/">Home</a></p>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
   const solution = Object.values(SOLUTION_PAGES).find((s) => s.path === seo.path);
@@ -150,8 +149,7 @@ function noscriptFor(seo: PageSeo): string {
     const faqs = solution.faqs
       .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
       .join("");
-    return `<noscript>
-  <article>
+    return `<article>
     <h1>${escapeHtml(solution.h1)}</h1>
     <p>${escapeHtml(solution.lead)}</p>
     <h2>Why it matters for the desk</h2>
@@ -161,8 +159,7 @@ function noscriptFor(seo: PageSeo): string {
     <h2>FAQ</h2>
     ${faqs}
     <p><a href="${SITE_ORIGIN}/request-access">Request access</a> · <a href="${SITE_ORIGIN}/">Home</a></p>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
   const article = BLOG_ARTICLES.find((a) => a.path === seo.path);
@@ -191,44 +188,53 @@ function noscriptFor(seo: PageSeo): string {
     const faqs = article.faqs
       .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
       .join("");
-    return `<noscript>
-  <article>
+    return `<article>
     <h1>${escapeHtml(article.h1)}</h1>
     <p>${escapeHtml(stripMdLinks(article.lead))}</p>
     ${sections}
     <h2>FAQ</h2>
     ${faqs}
     <p><a href="${SITE_ORIGIN}/blog">All insights</a> · <a href="${SITE_ORIGIN}/request-access">Request access</a></p>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
   if (seo.path === BLOG_INDEX_SEO.path) {
     const links = BLOG_ARTICLES.map(
       (a) => `<li><a href="${SITE_ORIGIN}${a.path}">${escapeHtml(a.h1)}</a></li>`,
     ).join("");
-    return `<noscript>
-  <article>
+    return `<article>
     <h1>Commodity hedging insights</h1>
     <p>${escapeHtml(BLOG_INDEX_SEO.description)}</p>
     <ul>${links}</ul>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
   if (seo.path === "/request-access") {
-    return `<noscript>
-  <article>
+    return `<article>
     <h1>Request access to CommoHedge</h1>
     <p>${escapeHtml(seo.description)}</p>
-    <p><a href="${SITE_ORIGIN}/">Back to home</a></p>
-  </article>
-</noscript>`;
+    <p>CommoHedge is an institutional-grade commodity and FX hedging terminal for treasury, trading and risk desks. Requesting access starts a guided onboarding into pricing, exposures, strategy builder and market intelligence on one consistent pricing spine.</p>
+    <h2>Who this access request is for</h2>
+    <ul>
+      <li>Treasury and CFO teams managing commodity or FX exposure</li>
+      <li>Commodity traders and risk managers who need desk-ready pricers</li>
+      <li>Procurement and commercial teams hedging energy, metals or agriculture</li>
+    </ul>
+    <h2>What happens after you submit</h2>
+    <p>Our team reviews every request, typically within one business day, then shares next steps for a guided trial — no credit card required to start the conversation.</p>
+    <h2>Modules you can explore</h2>
+    <ul>
+      <li>Commodity and FX pricing</li>
+      <li>Hedging and exposures monitoring</li>
+      <li>Strategy builder and board-ready risk packs</li>
+      <li>Market intelligence and data terminal workflows</li>
+    </ul>
+    <p><a href="${SITE_ORIGIN}/">Back to home</a> · <a href="${SITE_ORIGIN}/commodity-hedging-software">Commodity hedging software</a></p>
+  </article>`;
   }
 
   if (seo.path === "/press") {
-    return `<noscript>
-  <article>
+    return `<article>
     <h1>Press &amp; media kit</h1>
     <p>${escapeHtml(seo.description)}</p>
     <ul>
@@ -238,27 +244,23 @@ function noscriptFor(seo: PageSeo): string {
       <li><a href="${SITE_ORIGIN}/blog/case-study-wheat-buyer-hedge-h1-2026">Case study</a></li>
     </ul>
     <p><a href="mailto:contact@commohedge.com">contact@commohedge.com</a></p>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
-  if (seo.path === "/commodity-pricers") {
-    return `<noscript>
-  <article>
-    <h1>Commodity Pricers — monthly World Bank data</h1>
+  if (seo.path === "/commodity-pricers" || seo.path === "/commodity-prices") {
+    return `<article>
+    <h1>Commodity prices — monthly World Bank data</h1>
     <p>${escapeHtml(seo.description)}</p>
     <p>Free monthly Pink Sheet (CMO) averages for energy, metals, agriculture and fertilizers.</p>
     <p><a href="${SITE_ORIGIN}/request-access">Request access</a> · <a href="${SITE_ORIGIN}/blog">Insights</a></p>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
   if (seo.path === "/") {
-    return `<noscript>
-  <article>
-    <h1>CommoHedge</h1>
+    return `<article>
+    <h1>CommoHedge — Commodity &amp; FX hedging terminal</h1>
     <p>${escapeHtml(seo.description)}</p>
-    <p>Commodity and FX hedging terminal for pricing, exposures, strategy builder and board-ready risk reviews on one pricing spine.</p>
+    <p>Commodity and FX hedging terminal for pricing, exposures, strategy builder and board-ready risk reviews on one pricing spine. Built for treasury, trading and risk desks that need institutional-grade workflows without reconciling conflicting spreadsheets.</p>
     <h2>Explore</h2>
     <ul>
       <li><a href="${SITE_ORIGIN}/commodity-hedging-software">Commodity hedging software</a></li>
@@ -270,25 +272,33 @@ function noscriptFor(seo: PageSeo): string {
       <li><a href="${SITE_ORIGIN}/solutions/oil-energy">Oil &amp; energy hedging</a></li>
       <li><a href="${SITE_ORIGIN}/solutions/metals-mining">Metals &amp; mining hedging</a></li>
       <li><a href="${SITE_ORIGIN}/solutions/agriculture">Agriculture hedging</a></li>
-      <li><a href="${SITE_ORIGIN}/commodity-pricers">Commodity pricers</a></li>
+      <li><a href="${SITE_ORIGIN}/commodity-prices">Commodity prices</a></li>
     </ul>
     <p><a href="${SITE_ORIGIN}/request-access">Request access</a> · <a href="${SITE_ORIGIN}/blog">Insights</a></p>
-  </article>
-</noscript>`;
+  </article>`;
   }
 
-  return `<noscript>
-  <article>
+  return `<article>
     <h1>${escapeHtml(seo.title)}</h1>
     <p>${escapeHtml(seo.description)}</p>
     <p><a href="${SITE_ORIGIN}/request-access">Request access</a></p>
-  </article>
-</noscript>`;
+  </article>`;
 }
 
-function injectNoscript(html: string, block: string): string {
-  if (/<noscript>[\s\S]*?<\/noscript>/i.test(html)) {
-    return html.replace(/<noscript>[\s\S]*?<\/noscript>/i, block);
+/**
+ * Place crawlable content inside #root so non-JS crawlers see a real <h1> in <body>.
+ * React replaces #root on boot; never touch <head> <noscript> (font fallback).
+ */
+function injectCrawlerContent(html: string, articleHtml: string): string {
+  const block = `<div id="seo-crawler-content">${articleHtml}</div>`;
+  if (/id="seo-crawler-content"/i.test(html)) {
+    return html.replace(/<div id="seo-crawler-content">[\s\S]*?<\/div>/i, block);
+  }
+  if (/<div id="root">\s*<\/div>/i.test(html)) {
+    return html.replace(/<div id="root">\s*<\/div>/i, `<div id="root">${block}</div>`);
+  }
+  if (/<div id="root">/i.test(html)) {
+    return html.replace(/<div id="root">/i, `<div id="root">${block}`);
   }
   return html.replace(/<\/body>/i, `${block}\n</body>`);
 }
@@ -372,7 +382,7 @@ function writeShell(seo: PageSeo, baseHtml: string) {
   // Replace homepage graph with page-specific JSON-LD (or re-emit home graph).
   html = stripExistingJsonLd(html);
   html = injectJsonLd(html, jsonLdFor(seo));
-  html = injectNoscript(html, noscriptFor(seo));
+  html = injectCrawlerContent(html, crawlerArticleFor(seo));
 
   if (seo.path === "/") {
     fs.writeFileSync(indexPath, html, "utf8");

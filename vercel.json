@@ -29,7 +29,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|landing-page/|landing-media/|solutions/|request-access/|blog/|robots\\.txt|sitemap\\.xml|og-image\\.png|og-share\\.png|favicon\\.ico|favicon-.*\\.png|apple-touch-icon\\.png|icon-.*\\.png|commohedge-logo.*\\.png|logo\\.png|theme-init\\.js|_redirects).*)",
+      "source": "/((?!api/|assets/|landing-page/|landing-media/|solutions/|request-access/|blog/|robots\\.txt|sitemap\\.xml|og-image\\.png|og-share\\.png|favicon\\.ico|favicon-.*\\.png|apple-touch-icon\\.png|icon-.*\\.png|commohedge-logo.*\\.png|logo\\.png|theme-init\\.js|_redirects|[a-zA-Z0-9-]{8,128}\\.txt).*)",
       "destination": "/index.html"
     }
   ],
