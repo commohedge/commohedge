@@ -98,6 +98,9 @@ index-content-for-deploy.ts
 .deploy-*
 run-mcp-deploy*
 
+# Pitch deck assets stay local, never on GitHub
+_pitch_assets/
+
 # Local scripts / outreach / backtest outputs
 scripts/
 # Keep CI seed scripts tracked (GitHub Actions Rate Explorer / Commodity cache)
