@@ -13,6 +13,8 @@ export type DatabentoQuoteDataset = {
   recordCount: number;
 };
 
+export type DatabentoSkipped = { dataset: string; error: string };
+
 export type DatabentoQuote = {
   success: boolean;
   billed: boolean;
@@ -23,6 +25,8 @@ export type DatabentoQuote = {
   billableBytes: number;
   recordCount: number;
   datasets: DatabentoQuoteDataset[];
+  /** Datasets Databento refused to quote. Not billed, not downloaded. */
+  skipped?: DatabentoSkipped[];
   note?: string;
   error?: string;
 };
@@ -31,6 +35,9 @@ export type DatabentoFetchResult = {
   success: boolean;
   billed: boolean;
   quotedCostUsd: number;
+  skipped?: DatabentoSkipped[];
+  /** Prices refused because they are too far from the scraped contract. */
+  rejected?: string[];
   payloadByCategory: Partial<Record<CommodityMarketCategory, unknown[]>>;
   error?: string;
 };
@@ -38,8 +45,10 @@ export type DatabentoFetchResult = {
 async function invokeDatabento<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke("databento-market", { body });
   if (error) {
-    const fromBody = data && typeof data === "object" && "error" in data ? String((data as { error?: string }).error || "") : "";
-    throw new Error(fromBody || error.message || "Databento function call failed");
+    // On non-2xx, supabase-js leaves data null and puts the Response in error.context.
+    const context = (error as { context?: unknown }).context;
+    const errorBody = context instanceof Response ? await context.json().catch(() => null) : null;
+    throw new Error(errorBody?.error || errorBody?.message || error.message || "Databento function call failed");
   }
   if (!data?.success) {
     throw new Error(data?.error || "Databento request failed");
@@ -59,11 +68,13 @@ export async function quoteDatabentoMarket(
 
 /** Paid download. Caller must have shown the quote and received user confirmation. */
 export async function fetchDatabentoMarket(
+  acceptedCostUsd: number,
   categories?: CommodityMarketCategory[],
 ): Promise<DatabentoFetchResult> {
   const result = await invokeDatabento<DatabentoFetchResult>({
     action: "fetch",
     confirm: true,
+    acceptedCostUsd,
     categories,
   });
 

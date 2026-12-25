@@ -26,23 +26,27 @@ type MappedSymbol = {
   appSymbols: string[];
 };
 
-/** Databento-covered products. Unmapped scrape symbols stay on the scrape snapshot. */
+/**
+ * Databento-covered products. Unmapped scrape symbols stay on the scrape snapshot.
+ * Only map the SAME exchange contract (same unit and currency): MCX (INR), SHFE (CNY),
+ * OSE (JPY) or YO1! (USD/lb vs SB cents/lb) must never receive a CME/ICE price.
+ */
 const SYMBOL_MAP: MappedSymbol[] = [
   // Energy — CME / NYMEX
-  { dataset: "GLBX.MDP3", continuous: "CL.v.0", category: "energy", appSymbols: ["CL1!", "MCL1!", "CRUDEOIL1!", "CRUDEOILM1!", "WTI1!", "WBS1!"] },
-  { dataset: "GLBX.MDP3", continuous: "NG.v.0", category: "energy", appSymbols: ["NG1!", "HH1!", "MNG1!", "NATURALGAS1!", "NATGASMINI1!"] },
-  { dataset: "GLBX.MDP3", continuous: "HO.v.0", category: "energy", appSymbols: ["HO1!", "UHO1!"] },
-  { dataset: "GLBX.MDP3", continuous: "RB.v.0", category: "energy", appSymbols: ["RB1!", "UHU1!"] },
+  { dataset: "GLBX.MDP3", continuous: "CL.v.0", category: "energy", appSymbols: ["CL1!", "MCL1!"] },
+  { dataset: "GLBX.MDP3", continuous: "NG.v.0", category: "energy", appSymbols: ["NG1!"] },
+  { dataset: "GLBX.MDP3", continuous: "HO.v.0", category: "energy", appSymbols: ["HO1!"] },
+  { dataset: "GLBX.MDP3", continuous: "RB.v.0", category: "energy", appSymbols: ["RB1!"] },
   { dataset: "GLBX.MDP3", continuous: "BZ.v.0", category: "energy", appSymbols: ["BZ1!"] },
   // Energy — ICE
-  { dataset: "IFEU.IMPACT", continuous: "B.v.0", category: "energy", appSymbols: ["BR1!", "BRN1!"] },
+  { dataset: "IFEU.IMPACT", continuous: "BRN.v.0", category: "energy", appSymbols: ["BRN1!"] },
   { dataset: "IFEU.IMPACT", continuous: "G.v.0", category: "energy", appSymbols: ["ULS1!"] },
-  { dataset: "NDEX.IMPACT", continuous: "TFM.v.0", category: "energy", appSymbols: ["TFN1!", "TTF1!", "TFU1!"] },
+  { dataset: "NDEX.IMPACT", continuous: "TFM.v.0", category: "energy", appSymbols: ["TFN1!"] },
   // Metals — COMEX
-  { dataset: "GLBX.MDP3", continuous: "GC.v.0", category: "metals", appSymbols: ["GC1!", "GOLD1!", "1OZ1!", "AU1!", "GOLDM1!"] },
-  { dataset: "GLBX.MDP3", continuous: "SI.v.0", category: "metals", appSymbols: ["SI1!", "SILVER1!", "SIC1!", "AG1!", "SILVERM1!", "SILVERMIC1!"] },
-  { dataset: "GLBX.MDP3", continuous: "HG.v.0", category: "metals", appSymbols: ["HG1!", "COPPER1!"] },
-  { dataset: "GLBX.MDP3", continuous: "PL.v.0", category: "metals", appSymbols: ["PL1!", "TPL1!"] },
+  { dataset: "GLBX.MDP3", continuous: "GC.v.0", category: "metals", appSymbols: ["GC1!"] },
+  { dataset: "GLBX.MDP3", continuous: "SI.v.0", category: "metals", appSymbols: ["SI1!"] },
+  { dataset: "GLBX.MDP3", continuous: "HG.v.0", category: "metals", appSymbols: ["HG1!"] },
+  { dataset: "GLBX.MDP3", continuous: "PL.v.0", category: "metals", appSymbols: ["PL1!"] },
   { dataset: "GLBX.MDP3", continuous: "PA.v.0", category: "metals", appSymbols: ["PA1!"] },
   { dataset: "GLBX.MDP3", continuous: "ALI.v.0", category: "metals", appSymbols: ["ALI1!"] },
   // Agricultural — CBOT / CME
@@ -67,12 +71,12 @@ const SYMBOL_MAP: MappedSymbol[] = [
   { dataset: "IFUS.IMPACT", continuous: "CC.v.0", category: "agricultural", appSymbols: ["CC1!"] },
   { dataset: "IFUS.IMPACT", continuous: "KC.v.0", category: "agricultural", appSymbols: ["KC1!"] },
   { dataset: "IFUS.IMPACT", continuous: "CT.v.0", category: "agricultural", appSymbols: ["CT1!"] },
-  { dataset: "IFUS.IMPACT", continuous: "SB.v.0", category: "agricultural", appSymbols: ["SB1!", "YO1!"] },
+  { dataset: "IFUS.IMPACT", continuous: "SB.v.0", category: "agricultural", appSymbols: ["SB1!"] },
   { dataset: "IFUS.IMPACT", continuous: "OJ.v.0", category: "agricultural", appSymbols: ["OJ1!"] },
   { dataset: "IFUS.IMPACT", continuous: "RS.v.0", category: "agricultural", appSymbols: ["RS1!"] },
   { dataset: "IFEU.IMPACT", continuous: "C.v.0", category: "agricultural", appSymbols: ["C1!"] },
   { dataset: "IFEU.IMPACT", continuous: "RC.v.0", category: "agricultural", appSymbols: ["RC1!"] },
-  { dataset: "IFEU.IMPACT", continuous: "W.v.0", category: "agricultural", appSymbols: ["W1!", "SR1!"] },
+  { dataset: "IFEU.IMPACT", continuous: "W.v.0", category: "agricultural", appSymbols: ["W1!"] },
 ];
 
 function json(body: unknown, status = 200) {
@@ -101,8 +105,14 @@ function iso(date: Date): string {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-function requestWindow() {
-  const end = alignUtc(new Date());
+/** Free call: daily bars stop at the last published UTC day, not at "now". */
+async function requestWindow(dataset: string, key: string) {
+  const range = JSON.parse(await databentoGet("metadata.get_dataset_range", { dataset }, key));
+  const availableEnd = new Date(range?.schema?.[SCHEMA]?.end ?? range?.end);
+  if (Number.isNaN(availableEnd.getTime())) {
+    throw new Error(`Databento returned no available range for ${dataset}`);
+  }
+  const end = alignUtc(new Date(Math.min(availableEnd.getTime(), Date.now())));
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - 7);
   start.setUTCHours(0, 0, 0, 0);
@@ -121,6 +131,17 @@ function groupedRequests(categories?: Category[]) {
   return [...groups.entries()].map(([dataset, symbols]) => ({ dataset, symbols }));
 }
 
+function databentoError(path: string, status: number, text: string): string {
+  let message = text.slice(0, 300);
+  try {
+    const detail = JSON.parse(text)?.detail;
+    message = typeof detail === "string" ? detail : detail?.message || message;
+  } catch {
+    // keep raw text
+  }
+  return `Databento ${path} HTTP ${status}: ${message}`;
+}
+
 async function databentoGet(path: string, params: Record<string, string>, key: string) {
   const url = new URL(`${HIST}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -130,7 +151,7 @@ async function databentoGet(path: string, params: Record<string, string>, key: s
   });
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`Databento ${path} HTTP ${res.status}: ${text.slice(0, 300)}`);
+    throw new Error(databentoError(path, res.status, text));
   }
   return text;
 }
@@ -138,10 +159,9 @@ async function databentoGet(path: string, params: Record<string, string>, key: s
 async function quoteDataset(
   dataset: string,
   symbols: string[],
-  start: string,
-  end: string,
   key: string,
 ) {
+  const { start, end } = await requestWindow(dataset, key);
   const params = {
     dataset,
     symbols: symbols.join(","),
@@ -158,10 +178,31 @@ async function quoteDataset(
   return {
     dataset,
     symbols,
+    start,
+    end,
     costUsd: Number(JSON.parse(costRaw)),
     billableBytes: Number(JSON.parse(sizeRaw)),
     recordCount: Number(JSON.parse(countRaw)),
   };
+}
+
+/** Quote every dataset; one unavailable dataset must not block the others. */
+async function quoteAll(groups: { dataset: string; symbols: string[] }[], key: string) {
+  const settled = await Promise.allSettled(groups.map((g) => quoteDataset(g.dataset, g.symbols, key)));
+  const datasets: Awaited<ReturnType<typeof quoteDataset>>[] = [];
+  const skipped: { dataset: string; error: string }[] = [];
+  settled.forEach((r, i) => {
+    if (r.status === "rejected") {
+      skipped.push({ dataset: groups[i].dataset, error: r.reason instanceof Error ? r.reason.message : String(r.reason) });
+    } else if (![r.value.costUsd, r.value.billableBytes, r.value.recordCount].every(Number.isFinite)) {
+      skipped.push({ dataset: groups[i].dataset, error: "Databento returned an unreadable cost quote" });
+    } else {
+      datasets.push(r.value);
+    }
+  });
+  if (skipped.length) console.warn("[databento-market] skipped", JSON.stringify(skipped));
+  if (!datasets.length) throw new Error(skipped.map((s) => `${s.dataset}: ${s.error}`).join(" | "));
+  return { datasets, skipped, costUsd: datasets.reduce((s, d) => s + d.costUsd, 0) };
 }
 
 function parseJsonLines(text: string): Record<string, unknown>[] {
@@ -213,7 +254,7 @@ async function fetchDataset(
   });
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`Databento timeseries.get_range HTTP ${res.status}: ${text.slice(0, 300)}`);
+    throw new Error(databentoError("timeseries.get_range", res.status, text));
   }
   return parseJsonLines(text);
 }
@@ -230,7 +271,7 @@ function latestBars(records: Record<string, unknown>[]): Map<string, { last: Bar
       close: num(rec.close),
       high: num(rec.high),
       low: num(rec.low),
-      ts: String(rec.ts_event || rec.ts_recv || ""),
+      ts: String((rec.hd as { ts_event?: string } | undefined)?.ts_event || rec.ts_event || ""),
     };
     if (!(bar.close > 0)) continue;
     const list = bySymbol.get(symbol) || [];
@@ -272,6 +313,7 @@ function overlayCategory(
 
   const out: Record<string, unknown>[] = [];
   const seen = new Set<string>();
+  const rejected: string[] = [];
 
   for (const row of scrapeRows) {
     const symbol = String(row.symbol || "");
@@ -281,7 +323,16 @@ function overlayCategory(
       continue;
     }
     const hit = bars.get(mapped.continuous);
+    seen.add(symbol);
     if (!hit) {
+      out.push(row);
+      continue;
+    }
+    // Same contract cannot differ by 2x: that means a unit or mapping error, keep the scraped row.
+    const scraped = num(row.price);
+    const ratio = scraped > 0 ? hit.last.close / scraped : 1;
+    if (ratio < 0.5 || ratio > 2) {
+      rejected.push(`${symbol}: Databento ${hit.last.close} vs scraped ${scraped}`);
       out.push(row);
       continue;
     }
@@ -298,7 +349,6 @@ function overlayCategory(
       technicalEvaluation: abs >= 0 ? "Positive" : "Negative",
       source: "databento",
     });
-    seen.add(symbol);
   }
 
   for (const mapped of mapForCat) {
@@ -326,7 +376,7 @@ function overlayCategory(
     }
   }
 
-  return out;
+  return { rows: out, rejected };
 }
 
 Deno.serve(async (req) => {
@@ -367,7 +417,6 @@ Deno.serve(async (req) => {
     ) as Category[]
     : undefined;
 
-  const { start, end } = requestWindow();
   const groups = groupedRequests(categories);
   if (!groups.length) {
     return json({
@@ -378,24 +427,19 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "quote") {
-      const datasets = [];
-      for (const group of groups) {
-        datasets.push(await quoteDataset(group.dataset, group.symbols, start, end, key));
-      }
-      const costUsd = datasets.reduce((s, d) => s + (Number.isFinite(d.costUsd) ? d.costUsd : 0), 0);
-      const billableBytes = datasets.reduce((s, d) => s + (Number.isFinite(d.billableBytes) ? d.billableBytes : 0), 0);
-      const recordCount = datasets.reduce((s, d) => s + (Number.isFinite(d.recordCount) ? d.recordCount : 0), 0);
+      const { datasets, skipped, costUsd } = await quoteAll(groups, key);
       return json({
         success: true,
         billed: false,
         schema: SCHEMA,
         stypeIn: STYPE_IN,
-        start,
-        end,
+        start: datasets.map((d) => d.start).sort()[0],
+        end: datasets.map((d) => d.end).sort().at(-1),
         costUsd,
-        billableBytes,
-        recordCount,
+        billableBytes: datasets.reduce((s, d) => s + d.billableBytes, 0),
+        recordCount: datasets.reduce((s, d) => s + d.recordCount, 0),
         datasets,
+        skipped,
         note: "Metadata quote only. No market data was downloaded and no credits were consumed.",
       });
     }
@@ -408,18 +452,32 @@ Deno.serve(async (req) => {
         }, 400);
       }
 
-      const datasets = [];
-      for (const group of groups) {
-        datasets.push(await quoteDataset(group.dataset, group.symbols, start, end, key));
+      const accepted = Number(body?.acceptedCostUsd);
+      if (body?.acceptedCostUsd == null || !Number.isFinite(accepted)) {
+        return json({ success: false, error: "acceptedCostUsd from the cost quote is required." }, 400);
       }
-      const quotedCost = datasets.reduce((s, d) => s + (Number.isFinite(d.costUsd) ? d.costUsd : 0), 0);
 
-      const allBars = new Map<string, { last: Bar; prev?: Bar }>();
-      for (const group of groups) {
-        const records = await fetchDataset(group.dataset, group.symbols, start, end, key);
-        const bars = latestBars(records);
-        for (const [sym, value] of bars) allBars.set(sym, value);
+      const { datasets, skipped, costUsd: quotedCost } = await quoteAll(groups, key);
+      if (quotedCost > accepted + 1e-6) {
+        return json({
+          success: false,
+          error: `The cost is now $${quotedCost.toFixed(6)}, above the accepted quote. Nothing was downloaded. Request a new quote.`,
+        }, 409);
       }
+
+      // Datasets already downloaded are billed, so a later failure must not discard them.
+      const allBars = new Map<string, { last: Bar; prev?: Bar }>();
+      let downloaded = 0;
+      for (const d of datasets) {
+        try {
+          const records = await fetchDataset(d.dataset, d.symbols, d.start, d.end, key);
+          downloaded++;
+          for (const [sym, value] of latestBars(records)) allBars.set(sym, value);
+        } catch (e) {
+          skipped.push({ dataset: d.dataset, error: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      if (!downloaded) throw new Error(skipped.map((s) => `${s.dataset}: ${s.error}`).join(" | "));
 
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
       const admin = supabaseUrl && serviceKey
@@ -427,12 +485,14 @@ Deno.serve(async (req) => {
         : null;
 
       const payloadByCategory: Record<string, unknown[]> = {};
+      const rejected: string[] = [];
       const targetCats: Category[] = (categories?.length ? categories : ["energy", "metals", "agricultural"])
         .filter((c) => c === "energy" || c === "metals" || c === "agricultural");
 
       for (const category of targetCats) {
         const scrapeRows = admin ? await loadScrapePayload(admin, category) : [];
-        const overlay = overlayCategory(category, scrapeRows, allBars);
+        const { rows: overlay, rejected: bad } = overlayCategory(category, scrapeRows, allBars);
+        rejected.push(...bad);
         payloadByCategory[category] = overlay;
         if (admin && overlay.length) {
           const { error } = await admin.from("databento_market_cache").upsert(
@@ -457,10 +517,10 @@ Deno.serve(async (req) => {
         success: true,
         billed: true,
         schema: SCHEMA,
-        start,
-        end,
         quotedCostUsd: quotedCost,
         datasets,
+        skipped,
+        rejected,
         payloadByCategory,
       });
     }

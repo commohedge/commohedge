@@ -107,10 +107,14 @@ export async function fetchFutures(symbol: string, forceRefresh = false): Promis
   const cacheKey = `futures:${symbol}`;
   if (!forceRefresh) {
     const cached = getCached<{ success: boolean; data?: FuturesContract[]; raw?: string }>(cacheKey);
-    if (cached) return cached;
+    if (cached && (cached.data?.length || cached.raw)) return cached;
   }
   const { data, error } = await supabase.functions.invoke('scrape-futures', { body: { symbol } });
   if (error) return { success: false, error: error.message };
+  // The function reports success even when Firecrawl returned no page at all: show it, never cache it.
+  if (data?.success && !data.data?.length && !data.raw) {
+    return { success: false, error: `The scraper returned an empty page for ${symbol}. Check the Firecrawl key and credits, then refresh.` };
+  }
   if (data?.success) setCache(cacheKey, data);
   return data;
 }

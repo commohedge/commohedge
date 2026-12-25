@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { toast } from "sonner";
 import {
   fetchDatabentoMarket,
   formatBytes,
@@ -62,10 +63,18 @@ export function DatabentoQuoteDialog({ open, onOpenChange, categories, onFetched
   }, [open, JSON.stringify(categories ?? null)]);
 
   const confirmFetch = async () => {
+    if (!quote) return;
     setFetching(true);
     setError(null);
     try {
-      await fetchDatabentoMarket(categories);
+      const result = await fetchDatabentoMarket(quote.costUsd, categories);
+      const issues = [
+        ...(result.skipped ?? []).map((s) => `${s.dataset}: ${s.error}`),
+        ...(result.rejected ?? []),
+      ];
+      if (issues.length) {
+        toast.warning("Some prices were kept on scraped data", { description: issues.join(" | ") });
+      }
       onFetched?.();
       onOpenChange(false);
     } catch (err: unknown) {
@@ -126,6 +135,16 @@ export function DatabentoQuoteDialog({ open, onOpenChange, categories, onFetched
                 </li>
               ))}
             </ul>
+            {!!quote.skipped?.length && (
+              <Alert>
+                <AlertDescription className="space-y-1 text-xs">
+                  <p>Not available, kept on scraped data and not billed:</p>
+                  {quote.skipped.map((s) => (
+                    <p key={s.dataset}>{s.dataset}: {s.error}</p>
+                  ))}
+                </AlertDescription>
+              </Alert>
+            )}
             <p className="text-xs text-muted-foreground">
               Freight, bunker, LME metals and other unmapped contracts stay on the current scraped snapshot.
             </p>
