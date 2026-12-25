@@ -32,6 +32,7 @@ import {
 import { useCommodityData } from "@/hooks/useCommodityData";
 import { Commodity, fetchCommoditiesData } from "@/services/commodityApi";
 import { toast } from "sonner";
+import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
 
 // Mapping des symboles de commodity aux symboles TradingView pour récupérer les prix depuis Commodity Market
 const COMMODITY_SYMBOL_MAP: { [key: string]: { tradingViewSymbol: string; category: 'metals' | 'agricultural' | 'energy' | 'freight' | 'bunker' } } = {
@@ -86,6 +87,7 @@ interface Position {
 
 const PositionMonitor = () => {
   const { exposures, marketData } = useCommodityData();
+  const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
   const [isLiveMode, setIsLiveMode] = useState(true);
   const [refreshInterval, setRefreshInterval] = useState("5");
   const [lastUpdate, setLastUpdate] = useState(new Date());
@@ -451,12 +453,17 @@ const PositionMonitor = () => {
   };
 
   const handleRefreshPrices = async () => {
+    if (requestIfDatabento(['metals', 'agricultural', 'energy'], () => { void handleRefreshPricesFromCache(); })) return;
+    await handleRefreshPricesFromCache(true);
+  };
+
+  const handleRefreshPricesFromCache = async (forceRefresh = false) => {
     try {
       toast.info("Actualisation des prix...");
       const [metals, agricultural, energy] = await Promise.all([
-        fetchCommoditiesData('metals', true),
-        fetchCommoditiesData('agricultural', true),
-        fetchCommoditiesData('energy', true)
+        fetchCommoditiesData('metals', forceRefresh),
+        fetchCommoditiesData('agricultural', forceRefresh),
+        fetchCommoditiesData('energy', forceRefresh)
       ]);
       setAllCommodities([...metals, ...agricultural, ...energy]);
       
@@ -909,6 +916,7 @@ const PositionMonitor = () => {
           </div>
         </CardContent>
       </Card>
+      {databentoQuoteDialog}
     </Layout>
   );
 };

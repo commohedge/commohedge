@@ -12,6 +12,7 @@ import type { AssetClass } from "@/types/chat";
 import type { CommodityMarketData } from "@/types/Commodity";
 import { fetchCommoditiesData, type Commodity, type CommodityCategory } from "@/services/commodityApi";
 import { toast } from "sonner";
+import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
 
 interface MarketDataPanelProps {
   assetClass?: AssetClass;
@@ -32,6 +33,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 type LiveByCategory = Record<string, Commodity[]>;
 
 export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onRefreshCommodity }: MarketDataPanelProps) {
+  const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
   const { rates, forwards, lastUpdate, isLoading, error, refetch } = useMarketData();
 
   const [liveByCategory, setLiveByCategory] = useState<LiveByCategory>({});
@@ -79,9 +81,11 @@ export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onR
   const commodityError = isCommodities ? liveError : null;
   const commodityLoading = isCommodities && isLoadingLive && !hasLiveData;
   const handleCommodityRefresh = useCallback(() => {
-    if (isCommodities) fetchLiveCommodities(true);
-    else onRefreshCommodity?.();
-  }, [isCommodities, fetchLiveCommodities, onRefreshCommodity]);
+    if (isCommodities) {
+      if (requestIfDatabento(COMMODITY_API_CATEGORIES, () => { void fetchLiveCommodities(false); })) return;
+      fetchLiveCommodities(true);
+    } else onRefreshCommodity?.();
+  }, [isCommodities, fetchLiveCommodities, onRefreshCommodity, requestIfDatabento]);
 
   const allCommodities = useMemo(() => {
     return COMMODITY_API_CATEGORIES.flatMap((cat) => liveByCategory[cat] ?? []);
@@ -301,6 +305,7 @@ export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onR
           </>
         )}
       </div>
+      {databentoQuoteDialog}
     </div>
   );
 }

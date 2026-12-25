@@ -19,8 +19,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import WorldBankDashboard from "./WorldBankDashboard";
+import { MarketDataSourceBanner } from "@/components/MarketDataSourceBanner";
+import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
 
 export default function CommodityMarket() {
+  const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
   // État pour stocker les commodités par catégorie
   const [metalsCommodities, setMetalsCommodities] = useState<Commodity[]>([]);
   const [agriculturalCommodities, setAgriculturalCommodities] = useState<Commodity[]>([]);
@@ -180,7 +183,17 @@ export default function CommodityMarket() {
       loadAllData(false);
     }, 60 * 60 * 1000);
 
-    return () => clearInterval(interval);
+    const reloadFromCaches = () => {
+      loadAllData(false);
+    };
+    window.addEventListener("settingsUpdated", reloadFromCaches);
+    window.addEventListener("databentoSnapshotUpdated", reloadFromCaches);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("settingsUpdated", reloadFromCaches);
+      window.removeEventListener("databentoSnapshotUpdated", reloadFromCaches);
+    };
   }, []);
 
   // Obtenir les commodités actives en fonction de la catégorie sélectionnée
@@ -311,6 +324,7 @@ export default function CommodityMarket() {
       { label: "Commodity Market" }
     ]}>
       <div className="space-y-6 p-6">
+      <MarketDataSourceBanner />
       {/* Header */}
       <div className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-blue-900/5 via-indigo-900/5 to-purple-900/5 rounded-2xl" />
@@ -389,10 +403,12 @@ export default function CommodityMarket() {
             <Button
               onClick={() => {
                 if (activeCategory === 'worldbank') {
-                  // World Bank doesn't use loadCategoryData, refresh all data instead
+                  if (requestIfDatabento(getSelectedDomains(), () => { void loadAllData(false); })) return;
                   loadAllData(true);
                 } else {
-                  loadCategoryData(activeCategory as CommodityCategory, true);
+                  const category = activeCategory as CommodityCategory;
+                  if (requestIfDatabento([category], () => { void loadCategoryData(category, false); })) return;
+                  loadCategoryData(category, true);
                 }
               }}
               disabled={isLoading}
@@ -870,6 +886,7 @@ export default function CommodityMarket() {
         </CardContent>
       </Card>
       </div>
+      {databentoQuoteDialog}
     </Layout>
   );
 }

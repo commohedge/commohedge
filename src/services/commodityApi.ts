@@ -5,6 +5,8 @@ import {
   readCommodityMarketFromDb,
   writeCommodityMarketToDb,
 } from "@/services/commodityMarketDbCache";
+import { isDatabentoSource } from "@/services/marketDataSource";
+import { readDatabentoMarketFromDb } from "@/services/databentoMarketDbCache";
 
 // Cache interface
 interface CacheData {
@@ -876,15 +878,60 @@ async function persistCommoditySnapshot(
   return commodities;
 }
 
+const DATABENTO_OVERLAY_CATEGORIES: CommodityCategory[] = ['energy', 'metals', 'agricultural'];
+
+function overlayDatabentoPrices(scraped: Commodity[], databentoRows: any[]): Commodity[] {
+  const bySymbol = new Map<string, any>();
+  for (const row of databentoRows || []) {
+    if (row?.source === 'databento' && row?.symbol) {
+      bySymbol.set(String(row.symbol), row);
+    }
+  }
+  if (!bySymbol.size) return scraped;
+  if (!scraped.length) {
+    return databentoRows.filter((row) => row?.source === 'databento') as Commodity[];
+  }
+  return scraped.map((row) => {
+    const hit = bySymbol.get(row.symbol);
+    if (!hit) return row;
+    const price = Number(hit.price);
+    if (!Number.isFinite(price) || price <= 0) return row;
+    return {
+      ...row,
+      price,
+      high: Number(hit.high) > 0 ? Number(hit.high) : row.high,
+      low: Number(hit.low) > 0 ? Number(hit.low) : row.low,
+      absoluteChange: Number.isFinite(Number(hit.absoluteChange)) ? Number(hit.absoluteChange) : row.absoluteChange,
+      percentChange: Number.isFinite(Number(hit.percentChange)) ? Number(hit.percentChange) : row.percentChange,
+      technicalEvaluation: hit.technicalEvaluation || row.technicalEvaluation,
+    };
+  });
+}
+
+async function applyDatabentoOverlayIfSelected(
+  category: CommodityCategory,
+  scraped: Commodity[],
+): Promise<Commodity[]> {
+  if (!isDatabentoSource()) return scraped;
+  if (!DATABENTO_OVERLAY_CATEGORIES.includes(category)) return scraped;
+  const hit = await readDatabentoMarketFromDb(category);
+  if (!hit?.data?.length) return scraped;
+  return overlayDatabentoPrices(scraped, normalizeCommoditySymbols(hit.data));
+}
+
 /**
  * Fetches commodity data for a category.
  * Order: Supabase shared cache (fresh → stale) → localStorage.
  * Never scrapes via Vercel (Puppeteer burned Hobby Fluid Active CPU).
  * Fresh data is written by Supabase refresh-commodity-cache + pg_cron.
+ * Databento is never called here: if selected, mapped prices are overlaid
+ * from the last user-confirmed Databento snapshot only.
  */
 export async function fetchCommoditiesData(category: CommodityCategory = 'metals', forceRefresh: boolean = false): Promise<Commodity[]> {
   try {
     console.log(`Fetching data for ${category} from Supabase cache...`);
+
+    let scraped: Commodity[] = [];
 
     // 1) Fresh shared Supabase cache
     const dbHit = await readCommodityMarketFromDb(category);
@@ -892,40 +939,45 @@ export async function fetchCommoditiesData(category: CommodityCategory = 'metals
       const normalized = normalizeCommoditySymbols(dbHit.data);
       try { saveToCache(category, normalized); } catch {}
       console.log(`Returning Supabase cache for ${category}: ${normalized.length} items`);
-      return normalized as Commodity[];
-    }
-
-    // 2) Browser localStorage (skip on force refresh so we prefer stale DB next)
-    if (!forceRefresh) {
+      scraped = normalized as Commodity[];
+    } else if (!forceRefresh) {
+      // 2) Browser localStorage (skip on force refresh so we prefer stale DB next)
       const cachedData = loadFromCache(category);
       if (cachedData) {
         const normalized = normalizeCommoditySymbols(cachedData);
         try { saveToCache(category, normalized); } catch {}
         console.log(`Returning local cache for ${category}: ${normalized.length} items`);
-        return normalized as Commodity[];
+        scraped = normalized as Commodity[];
       }
     } else {
       console.log(`Force refresh for ${category}: ignoring localStorage, allowing stale Supabase row`);
     }
 
-    // 3) Stale Supabase row — better than triggering any Vercel scrape
-    const staleHit = await readCommodityMarketFromDb(category, { allowStale: true });
-    if (staleHit?.data?.length) {
-      const normalized = normalizeCommoditySymbols(staleHit.data);
-      try { saveToCache(category, normalized); } catch {}
-      console.warn(`Returning STALE Supabase cache for ${category}: ${normalized.length} items`);
-      return normalized as Commodity[];
+    if (!scraped.length) {
+      // 3) Stale Supabase row — better than triggering any Vercel scrape
+      const staleHit = await readCommodityMarketFromDb(category, { allowStale: true });
+      if (staleHit?.data?.length) {
+        const normalized = normalizeCommoditySymbols(staleHit.data);
+        try { saveToCache(category, normalized); } catch {}
+        console.warn(`Returning STALE Supabase cache for ${category}: ${normalized.length} items`);
+        scraped = normalized as Commodity[];
+      }
     }
 
-    // 4) Last resort localStorage even on force refresh
-    const lastLocal = loadFromCache(category);
-    if (lastLocal?.length) {
-      return normalizeCommoditySymbols(lastLocal) as Commodity[];
+    if (!scraped.length) {
+      // 4) Last resort localStorage even on force refresh
+      const lastLocal = loadFromCache(category);
+      if (lastLocal?.length) {
+        scraped = normalizeCommoditySymbols(lastLocal) as Commodity[];
+      }
     }
 
-    console.warn(`No commodity cache available for ${category} (await Supabase cron)`);
-    toast.error(`No cached ${category} data yet — refresh runs hourly on Supabase`);
-    return [];
+    if (!scraped.length) {
+      console.warn(`No commodity cache available for ${category} (await Supabase cron)`);
+      toast.error(`No cached ${category} data yet — refresh runs hourly on Supabase`);
+    }
+
+    return applyDatabentoOverlayIfSelected(category, scraped);
   } catch (error) {
     console.error(`Error fetching ${category} data:`, error);
     toast.error(`Error fetching ${category} data`);

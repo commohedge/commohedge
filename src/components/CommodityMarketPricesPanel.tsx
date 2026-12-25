@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { RefreshCw, Ship, Fuel, Wheat, Sprout } from "lucide-react";
 import { Commodity, CommodityCategory, fetchCommoditiesData, refreshCommoditiesData } from "@/services/commodityApi";
 import { WORLD_BANK_CATEGORIES, WorldBankCommodity, fetchWorldBankDataByCategory } from "@/services/worldBankApi";
+import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
 
 type TabKey = "agricultural" | "freight" | "bunker" | "fertilizers";
 
@@ -29,6 +30,7 @@ function LoadingTable({ rows = 10 }: { rows?: number }) {
 }
 
 export function CommodityMarketPricesPanel({ defaultTab = "agricultural" }: { defaultTab?: TabKey }) {
+  const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
   const [activeTab, setActiveTab] = useState<TabKey>(defaultTab);
 
   const [data, setData] = useState<Record<CommodityCategory, Commodity[]>>({
@@ -80,7 +82,14 @@ export function CommodityMarketPricesPanel({ defaultTab = "agricultural" }: { de
     softLoad();
     // Soft re-read from shared Supabase cache every hour (manual Refresh still force-scrapes).
     const interval = window.setInterval(softLoad, 60 * 60 * 1000);
-    return () => window.clearInterval(interval);
+    const reload = () => softLoad();
+    window.addEventListener("settingsUpdated", reload);
+    window.addEventListener("databentoSnapshotUpdated", reload);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("settingsUpdated", reload);
+      window.removeEventListener("databentoSnapshotUpdated", reload);
+    };
   }, []);
 
   const onRefresh = async () => {
@@ -90,6 +99,7 @@ export function CommodityMarketPricesPanel({ defaultTab = "agricultural" }: { de
     }
     const category = TAB_META[activeTab].category;
     if (!category) return;
+    if (requestIfDatabento([category], () => { void loadCommodityCategory(category, false); })) return;
     await loadCommodityCategory(category, true);
   };
 
@@ -267,6 +277,7 @@ export function CommodityMarketPricesPanel({ defaultTab = "agricultural" }: { de
           No World Bank fertilizers data found. Import Pink Sheet data in the World Bank page if needed.
         </div>
       )}
+      {databentoQuoteDialog}
     </div>
   );
 }

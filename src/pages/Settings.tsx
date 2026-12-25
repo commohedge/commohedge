@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
+import { getMarketDataSource, type MarketDataSource } from "@/services/marketDataSource";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -128,6 +131,7 @@ interface AppSettings {
     backupFrequency: string;
     dataRetention: number;
     exportFormat: string;
+    marketDataSource: MarketDataSource;
   };
 
   // Domain selection settings
@@ -170,6 +174,8 @@ const Settings = () => {
   const { marketData, updateMarketData, isLiveMode, setLiveMode, exposures, deleteExposure, addExposure } = useFinancialData();
   const { clearAllData: clearCommodityData } = useCommodityData();
   const { companySettings, updateCompanySettings, getCompanyNameParts, getCompanyLogo, setCompanyLogo, resetCompanyLogo, isLoaded, getCompanyLogo: getLogo, getCompanyNameParts: getNameParts } = useCompanySettings();
+  const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
+  const [savedMarketDataSource, setSavedMarketDataSource] = useState<MarketDataSource>(getMarketDataSource());
   
   // Function to apply zoom to the entire application
   const applyZoom = (zoomLevel: number) => {
@@ -240,7 +246,8 @@ const Settings = () => {
       autoSave: true,
       backupFrequency: "daily",
       dataRetention: 365,
-      exportFormat: "xlsx"
+      exportFormat: "xlsx",
+      marketDataSource: "scrape"
     },
     domains: {
       selectedDomains: ['metals', 'agricultural', 'energy', 'freight', 'bunker'] // All domains selected by default
@@ -512,8 +519,14 @@ const Settings = () => {
               api: {
                 ...prev.api,
                 ...parsed.api
+              },
+              data: {
+                ...prev.data,
+                ...parsed.data,
+                marketDataSource: parsed.data?.marketDataSource === "databento" ? "databento" : "scrape"
               }
             }));
+            setSavedMarketDataSource(parsed.data?.marketDataSource === "databento" ? "databento" : "scrape");
           }
         }
         
@@ -643,6 +656,7 @@ const Settings = () => {
       
       // 🌐 Emit custom event to notify other components of settings update
       window.dispatchEvent(new CustomEvent('settingsUpdated'));
+      setSavedMarketDataSource(newSettings.data?.marketDataSource === "databento" ? "databento" : "scrape");
       
       // 🌐 Auto-sync bank rates if in fixed mode
       if (newSettings.pricing?.interestRateMode === 'fixed') {
@@ -1900,6 +1914,57 @@ const Settings = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <h4 className="text-lg font-medium">Market data source</h4>
+                <p className="text-sm text-muted-foreground">
+                  Commodity prices stay on the current scraping system by default. Switching to Databento does not download anything and does not consume credits.
+                </p>
+                <RadioGroup
+                  value={settings.data?.marketDataSource ?? "scrape"}
+                  onValueChange={(value) => updateSettings("data", { marketDataSource: value === "databento" ? "databento" : "scrape" })}
+                  className="gap-3"
+                >
+                  <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
+                    <RadioGroupItem value="scrape" id="source-scrape" className="mt-1" />
+                    <div>
+                      <div className="font-medium">Current scraping system</div>
+                      <div className="text-sm text-muted-foreground">Default. Hourly Supabase scrape cache for all commodity categories.</div>
+                    </div>
+                  </label>
+                  <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
+                    <RadioGroupItem value="databento" id="source-databento" className="mt-1" />
+                    <div>
+                      <div className="font-medium">Databento</div>
+                      <div className="text-sm text-muted-foreground">
+                        Mapped CME / ICE contracts use the last confirmed Databento snapshot. Freight, bunker, LME and unmapped rows stay scraped.
+                      </div>
+                    </div>
+                  </label>
+                </RadioGroup>
+                {(settings.data?.marketDataSource ?? "scrape") === "databento" && (
+                  <Alert>
+                    <AlertDescription className="space-y-3">
+                      <p>
+                        Databento requests run only when you ask. The cost quote is free; the paid download starts after you confirm.
+                      </p>
+                      {savedMarketDataSource !== "databento" ? (
+                        <p className="text-sm">Save settings before requesting Databento data.</p>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => requestIfDatabento(["energy", "metals", "agricultural"])}
+                        >
+                          Estimate Databento request cost
+                        </Button>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+
+              <Separator />
+
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="flex items-center space-x-2">
                   <Switch
@@ -2990,6 +3055,7 @@ const Settings = () => {
           </Card>
         </TabsContent>
       </Tabs>
+      {databentoQuoteDialog}
     </Layout>
   );
 };

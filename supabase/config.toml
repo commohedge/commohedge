@@ -70,3 +70,7 @@ verify_jwt = false
 
 [functions.refresh-rate-explorer-cache]
 verify_jwt = false
+
+# Manual Databento quote/fetch. Never called by cron. Key stays server-side.
+[functions.databento-market]
+verify_jwt = true
