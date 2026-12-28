@@ -90,13 +90,19 @@ const marketDataItems: MarketDataNavItem[] = [
     title: "Hedge Assistant",
     url: "/hedge-helper",
     icon: MessageSquare,
-    description: "Assistant hedging FX et matières premières"
+    description: "Assistant hedging matières premières"
   },
   {
     title: "Data Terminal",
     url: "/ticker-peek-pro",
     icon: BarChart3,
     description: "Commodities terminal: futures, options, volatility & Vol Surface 3D (Barchart)"
+  },
+  {
+    title: "Databento Terminal",
+    url: "/databento-terminal",
+    icon: Database,
+    description: "Databento futures curve, options, implied volatility and vol curve, with a cost quote before each download"
   }
 ];
 

@@ -42,6 +42,7 @@ const RegressionAnalysis = lazy(() => import("./pages/RegressionAnalysis"));
 const RateExplorer = lazy(() => import("./pages/RateExplorer"));
 const HedgeHelper = lazy(() => import("./pages/HedgeHelper"));
 const TickerPeekPro = lazy(() => import("./pages/TickerPeekPro"));
+const DatabentoTerminal = lazy(() => import("./pages/DatabentoTerminal"));
 const IntelWorkspace = lazy(() => import("./pages/IntelWorkspace"));
 const IntelPanelPage = lazy(() => import("./pages/IntelPanelPage"));
 const WorldMap = lazy(() => import("./pages/WorldMap"));
@@ -96,6 +97,7 @@ const APP_THEME_PREFIXES = [
   "/rate-explorer",
   "/hedge-helper",
   "/ticker-peek-pro",
+  "/databento-terminal",
   "/saved",
 ] as const;
 
@@ -192,6 +194,7 @@ const App = () => {
             <Route path="/rate-explorer" element={<ProtectedRoute><RateExplorer /></ProtectedRoute>} />
             <Route path="/hedge-helper" element={<ProtectedRoute><HedgeHelper /></ProtectedRoute>} />
             <Route path="/ticker-peek-pro" element={<ProtectedRoute><TickerPeekPro /></ProtectedRoute>} />
+            <Route path="/databento-terminal" element={<ProtectedRoute><DatabentoTerminal /></ProtectedRoute>} />
             
             {/* Legacy routes - redirect /saved to /reports */}
             <Route path="/saved" element={<ProtectedRoute><Reports /></ProtectedRoute>} />

@@ -21,9 +21,6 @@ verify_jwt = true
 [functions.scrape-bonds]
 verify_jwt = true
 
-[functions.forex-chat]
-verify_jwt = true
-
 [functions.scrape-currencies]
 verify_jwt = true
 
@@ -50,7 +47,7 @@ verify_jwt = true
 # Appelées par le frontend avec la clé publishable (pas un JWT) → doivent
 # rester verify_jwt = false pour fonctionner.
 [functions.hedge-assistant-chat]
-verify_jwt = false
+verify_jwt = true
 
 [functions.hormuz-tracker]
 verify_jwt = false

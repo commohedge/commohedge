@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
 import { getMarketDataSource, type MarketDataSource } from "@/services/marketDataSource";
+import { HedgeAssistantApiKeysForm } from "@/components/hedge-helper/HedgeAssistantApiKeysForm";
+import type { ChatProvider } from "@/types/chat";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -164,10 +166,6 @@ interface AppSettings {
     documentationRequired: string[];
   };
 
-  // API keys (Hedge Assistant, etc.)
-  api: {
-    geminiApiKey: string;
-  };
 }
 
 const Settings = () => {
@@ -176,6 +174,7 @@ const Settings = () => {
   const { companySettings, updateCompanySettings, getCompanyNameParts, getCompanyLogo, setCompanyLogo, resetCompanyLogo, isLoaded, getCompanyLogo: getLogo, getCompanyNameParts: getNameParts } = useCompanySettings();
   const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
   const [savedMarketDataSource, setSavedMarketDataSource] = useState<MarketDataSource>(getMarketDataSource());
+  const [chatProvider, setChatProvider] = useState<ChatProvider>("gemini");
   
   // Function to apply zoom to the entire application
   const applyZoom = (zoomLevel: number) => {
@@ -273,9 +272,6 @@ const Settings = () => {
       approvalWorkflow: true,
       documentationRequired: ["ISDA", "CSA", "Confirmation"]
     },
-    api: {
-      geminiApiKey: ""
-    }
   });
 
   const [hasChanges, setHasChanges] = useState(false);
@@ -516,10 +512,6 @@ const Settings = () => {
                 ...prev.company,
                 ...parsed.company
               },
-              api: {
-                ...prev.api,
-                ...parsed.api
-              },
               data: {
                 ...prev.data,
                 ...parsed.data,
@@ -594,6 +586,7 @@ const Settings = () => {
     try {
       // Préparer les nouvelles configurations
       const newSettings = { ...settings };
+      delete (newSettings as { api?: unknown }).api;
       let nameChanged = false;
       
       // Gérer le changement de nom
@@ -2826,34 +2819,11 @@ const Settings = () => {
                 Clés API
               </CardTitle>
               <CardDescription>
-                Gestion des clés API pour les services de l'application (Hedge Assistant, etc.). Enregistrez avec le bouton Save en haut pour conserver les modifications.
+                Choisissez Gemini ou Grok. Les clés API sont enregistrées dans les secrets Supabase.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-4">
-                <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Label className="text-sm font-medium">Clé API Gemini (Google AI Studio)</Label>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Utilisée par le Hedge Assistant pour le modèle Gemini 2.5 Flash. Si renseignée ici, elle sera disponible pour le chat (vous pouvez aussi la saisir dans Configuration de l'Assistant). Obtenez une clé sur Google AI Studio.
-                  </p>
-                  <Input
-                    type="password"
-                    placeholder="AIza..."
-                    value={settings.api?.geminiApiKey ?? ""}
-                    onChange={(e) => {
-                      setSettings(prev => ({
-                        ...prev,
-                        api: { ...prev.api, geminiApiKey: e.target.value }
-                      }));
-                      setHasChanges(true);
-                    }}
-                    className="font-mono text-sm"
-                    autoComplete="off"
-                  />
-                </div>
-              </div>
+            <CardContent>
+              <HedgeAssistantApiKeysForm provider={chatProvider} onProviderChange={setChatProvider} />
             </CardContent>
           </Card>
         </TabsContent>

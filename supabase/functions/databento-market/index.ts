@@ -6,6 +6,8 @@
  * Never called by cron. Scraped commodity_market_cache is left untouched.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { handleStrategy } from "./strategy.ts";
+import { handleTerminal } from "./terminal.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -416,6 +418,28 @@ Deno.serve(async (req) => {
       ["energy", "metals", "agricultural", "freight", "bunker"].includes(String(c))
     ) as Category[]
     : undefined;
+
+  if (action === "quoteStrategy" || action === "fetchStrategy") {
+    try {
+      const result = await handleStrategy(body, key);
+      return json(result.body, result.status);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Databento strategy request failed";
+      console.error("[databento-market]", message);
+      return json({ success: false, error: message }, 502);
+    }
+  }
+
+  if (action === "quoteTerminal" || action === "fetchTerminal") {
+    try {
+      const result = await handleTerminal(body, key);
+      return json(result.body, result.status);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Databento terminal request failed";
+      console.error("[databento-market]", message);
+      return json({ success: false, error: message }, 502);
+    }
+  }
 
   const groups = groupedRequests(categories);
   if (!groups.length) {

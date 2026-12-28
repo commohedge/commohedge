@@ -1,23 +1,16 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useMarketData } from "@/hooks/useMarketData";
-import { MarketRateCard } from "./MarketRateCard";
 import { CommoditySpotCard } from "./CommoditySpotCard";
-import { ForwardRatesTable } from "./ForwardRatesTable";
 import { Activity, Clock, RefreshCw, AlertCircle, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/ScrollArea";
-import type { AssetClass } from "@/types/chat";
-import type { CommodityMarketData } from "@/types/Commodity";
 import { fetchCommoditiesData, type Commodity, type CommodityCategory } from "@/services/commodityApi";
 import { toast } from "sonner";
 import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
 
 interface MarketDataPanelProps {
-  assetClass?: AssetClass;
-  commodityMarketData?: CommodityMarketData | null;
-  onRefreshCommodity?: () => void;
+  onLiveSpots?: (spots: Record<string, number>, updatedAt: string) => void;
 }
 
 const COMMODITY_API_CATEGORIES: CommodityCategory[] = ["energy", "metals", "agricultural", "freight", "bunker"];
@@ -32,9 +25,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 type LiveByCategory = Record<string, Commodity[]>;
 
-export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onRefreshCommodity }: MarketDataPanelProps) {
+export function MarketDataPanel({ onLiveSpots }: MarketDataPanelProps) {
   const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
-  const { rates, forwards, lastUpdate, isLoading, error, refetch } = useMarketData();
 
   const [liveByCategory, setLiveByCategory] = useState<LiveByCategory>({});
   const [liveLastUpdated, setLiveLastUpdated] = useState<Date | null>(null);
@@ -44,7 +36,6 @@ export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onR
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const fetchLiveCommodities = useCallback(async (forceRefresh = false) => {
-    if (assetClass !== "commodities") return;
     setIsLoadingLive(true);
     setLiveError(null);
     try {
@@ -67,25 +58,29 @@ export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onR
     } finally {
       setIsLoadingLive(false);
     }
-  }, [assetClass]);
+  }, []);
 
   useEffect(() => {
-    if (assetClass === "commodities") fetchLiveCommodities(false);
-  }, [assetClass, fetchLiveCommodities]);
+    fetchLiveCommodities(false);
+  }, [fetchLiveCommodities]);
 
-  const isCommodities = assetClass === "commodities";
+  useEffect(() => {
+    if (!onLiveSpots || !liveLastUpdated) return;
+    const spots: Record<string, number> = {};
+    COMMODITY_API_CATEGORIES.forEach((cat) => {
+      (liveByCategory[cat] ?? []).forEach((item) => {
+        spots[item.symbol] = item.price;
+      });
+    });
+    if (Object.keys(spots).length > 0) onLiveSpots(spots, liveLastUpdated.toISOString());
+  }, [liveByCategory, liveLastUpdated, onLiveSpots]);
+
   const hasLiveData = Object.values(liveByCategory).some((arr) => arr.length > 0);
-  const useLiveData = isCommodities && (hasLiveData || isLoadingLive);
-  const commodityLastUpdate = useLiveData ? liveLastUpdated : commodityMarketData?.lastUpdated;
-  const volatilities = commodityMarketData?.volatilities ?? {};
-  const commodityError = isCommodities ? liveError : null;
-  const commodityLoading = isCommodities && isLoadingLive && !hasLiveData;
+  const commodityLoading = isLoadingLive && !hasLiveData;
   const handleCommodityRefresh = useCallback(() => {
-    if (isCommodities) {
-      if (requestIfDatabento(COMMODITY_API_CATEGORIES, () => { void fetchLiveCommodities(false); })) return;
-      fetchLiveCommodities(true);
-    } else onRefreshCommodity?.();
-  }, [isCommodities, fetchLiveCommodities, onRefreshCommodity, requestIfDatabento]);
+    if (requestIfDatabento(COMMODITY_API_CATEGORIES, () => { void fetchLiveCommodities(false); })) return;
+    fetchLiveCommodities(true);
+  }, [fetchLiveCommodities, requestIfDatabento]);
 
   const allCommodities = useMemo(() => {
     return COMMODITY_API_CATEGORIES.flatMap((cat) => liveByCategory[cat] ?? []);
@@ -147,159 +142,113 @@ export function MarketDataPanel({ assetClass = "forex", commodityMarketData, onR
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              onClick={isCommodities ? handleCommodityRefresh : refetch}
-              disabled={isCommodities ? isLoadingLive : isLoading}
+              onClick={handleCommodityRefresh}
+              disabled={isLoadingLive}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${(isCommodities ? isLoadingLive : isLoading) ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoadingLive ? "animate-spin" : ""}`} />
             </Button>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className={`w-2 h-2 rounded-full ${(isCommodities ? commodityError : error) ? 'bg-destructive' : 'bg-green-500'} animate-pulse`} />
-              <span>{(isCommodities ? commodityError : error) ? 'Error' : 'Live'}</span>
+              <span className={`w-2 h-2 rounded-full ${liveError ? "bg-destructive" : "bg-green-500"} animate-pulse`} />
+              <span>{liveError ? "Error" : "Live"}</span>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
-          <span>Updated: {isCommodities && commodityLastUpdate ? new Date(commodityLastUpdate).toLocaleTimeString() : lastUpdate.toLocaleTimeString()}</span>
+          <span>Updated: {liveLastUpdated ? liveLastUpdated.toLocaleTimeString() : "—"}</span>
         </div>
-        {isCommodities && useLiveData && (
-          <p className="text-[10px] text-muted-foreground mt-0.5">Source: Commodity Market (temps réel)</p>
-        )}
+        <p className="text-[10px] text-muted-foreground mt-0.5">Source: Commodity Market</p>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {isCommodities ? (
+        {liveError && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            <span>{liveError}</span>
+          </div>
+        )}
+        {commodityLoading && (
+          <div className="space-y-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-20 rounded-lg bg-muted/50 animate-pulse" />
+            ))}
+          </div>
+        )}
+        {!commodityLoading && (
           <>
-            {commodityError && (
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                <span>{commodityError}</span>
-              </div>
-            )}
-            {commodityLoading && (
-              <div className="space-y-3">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="h-20 rounded-lg bg-muted/50 animate-pulse" />
-                ))}
-              </div>
-            )}
-            {!commodityLoading && (
-              <>
-                {hasLiveData && (
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground sr-only">Recherche</label>
-                    <Popover open={showSuggestions && !!searchQuery.trim()} onOpenChange={setShowSuggestions}>
-                      <PopoverTrigger asChild>
-                        <div className="relative">
-                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                          <Input
-                            placeholder="Symbole ou nom..."
-                            value={searchQuery}
-                            onChange={(e) => {
-                              setSearchQuery(e.target.value);
-                              setShowSuggestions(true);
-                            }}
-                            onFocus={() => setShowSuggestions(true)}
-                            className="pl-8 h-8 text-sm"
-                          />
-                        </div>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                        {suggestions.length > 0 ? (
-                          <ScrollArea className="max-h-56">
-                            <ul className="py-1">
-                              {suggestions.map((sug) => (
-                                <li
-                                  key={`${sug.category}-${sug.symbol}`}
-                                  className="px-3 py-2 hover:bg-muted cursor-pointer text-sm"
-                                  onClick={() => selectSuggestion(sug)}
-                                >
-                                  <div className="font-mono font-medium truncate">{sug.symbol}</div>
-                                  <div className="text-xs text-muted-foreground truncate">{sug.name}</div>
-                                  <div className="text-xs text-muted-foreground mt-0.5">
-                                    {CATEGORY_LABELS[sug.category] ?? sug.category} · {sug.price.toFixed(2)} {sug.currency}
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                          </ScrollArea>
-                        ) : (
-                          <div className="p-3 text-sm text-muted-foreground">Aucun résultat</div>
-                        )}
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                )}
-                {!hasLiveData ? (
-                  <p className="text-sm text-muted-foreground">Aucune donnée reçue. Cliquez sur Rafraîchir pour charger les prix en temps réel.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {COMMODITY_API_CATEGORIES.map((cat) => {
-                      const list = filteredByCategory[cat] ?? [];
-                      if (list.length === 0) return null;
-                      return (
-                        <div key={cat}>
-                          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                            {CATEGORY_LABELS[cat] ?? cat}
-                          </h3>
-                          <div className="grid gap-2">
-                            {list.map((c) => (
-                              <CommoditySpotCard
-                                key={`${cat}-${c.symbol}`}
-                                commodity={c.symbol}
-                                spotPrice={c.price}
-                                volatility={volatilities[c.symbol]}
-                                unit={c.currency}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {hasLiveData && COMMODITY_API_CATEGORIES.every((cat) => (filteredByCategory[cat] ?? []).length === 0) && (
-                      <p className="text-sm text-muted-foreground">Aucun résultat pour &quot;{searchQuery}&quot;</p>
+            {hasLiveData && (
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground sr-only">Recherche</label>
+                <Popover open={showSuggestions && !!searchQuery.trim()} onOpenChange={setShowSuggestions}>
+                  <PopoverTrigger asChild>
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        placeholder="Symbole ou nom..."
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          setShowSuggestions(true);
+                        }}
+                        onFocus={() => setShowSuggestions(true)}
+                        className="pl-8 h-8 text-sm"
+                      />
+                    </div>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                    {suggestions.length > 0 ? (
+                      <ScrollArea className="max-h-56">
+                        <ul className="py-1">
+                          {suggestions.map((sug) => (
+                            <li
+                              key={`${sug.category}-${sug.symbol}`}
+                              className="px-3 py-2 hover:bg-muted cursor-pointer text-sm"
+                              onClick={() => selectSuggestion(sug)}
+                            >
+                              <div className="font-mono font-medium truncate">{sug.symbol}</div>
+                              <div className="text-xs text-muted-foreground truncate">{sug.name}</div>
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                {CATEGORY_LABELS[sug.category] ?? sug.category} · {sug.price.toFixed(2)} {sug.currency}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </ScrollArea>
+                    ) : (
+                      <div className="p-3 text-sm text-muted-foreground">Aucun résultat</div>
                     )}
-                  </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            )}
+            {!hasLiveData ? (
+              <p className="text-sm text-muted-foreground">Aucune donnée reçue. Cliquez sur Rafraîchir pour charger les prix.</p>
+            ) : (
+              <div className="space-y-4">
+                {COMMODITY_API_CATEGORIES.map((cat) => {
+                  const list = filteredByCategory[cat] ?? [];
+                  if (list.length === 0) return null;
+                  return (
+                    <div key={cat}>
+                      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                        {CATEGORY_LABELS[cat] ?? cat}
+                      </h3>
+                      <div className="grid gap-2">
+                        {list.map((c) => (
+                          <CommoditySpotCard
+                            key={`${cat}-${c.symbol}`}
+                            commodity={c.symbol}
+                            spotPrice={c.price}
+                            unit={c.currency}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                {hasLiveData && COMMODITY_API_CATEGORIES.every((cat) => (filteredByCategory[cat] ?? []).length === 0) && (
+                  <p className="text-sm text-muted-foreground">Aucun résultat pour &quot;{searchQuery}&quot;</p>
                 )}
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            {error && (
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {isLoading && rates.length === 0 && (
-              <div className="space-y-3">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="h-20 rounded-lg bg-muted/50 animate-pulse" />
-                ))}
-              </div>
-            )}
-
-            {rates.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                  Spot Rates
-                </h3>
-                <div className="grid gap-3">
-                  {rates.map((rate) => (
-                    <MarketRateCard key={rate.pair} rate={rate} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {rates.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                  Forward Rates (EUR/USD)
-                </h3>
-                <ForwardRatesTable forwards={forwards} />
               </div>
             )}
           </>

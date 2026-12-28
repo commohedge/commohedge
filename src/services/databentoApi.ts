@@ -90,6 +90,151 @@ export async function fetchDatabentoMarket(
   return result;
 }
 
+export type DatabentoOutright = { symbol: string; expiration: string };
+
+export type DatabentoStrategyLeg = {
+  name: string;
+  dataset: string;
+  schema: string;
+  symbols: string[];
+  start: string;
+  end: string;
+  costUsd: number;
+  billableBytes: number;
+  recordCount: number;
+};
+
+export type DatabentoStrategyQuote = {
+  success: boolean;
+  phase: "definitions" | "prices";
+  costUsd: number;
+  billableBytes: number;
+  recordCount: number;
+  legs: DatabentoStrategyLeg[];
+  maturityDate: string;
+  maturitySymbol?: string;
+  note?: string;
+};
+
+export type DatabentoStrategyCurvePoint = {
+  symbol: string;
+  expiration: string;
+  price: number;
+  asOf: string;
+};
+
+export type DatabentoStrategyPrices = {
+  success: boolean;
+  quotedCostUsd: number;
+  maturityDate: string;
+  future: { symbol: string; expiration: string; price: number; asOf: string };
+  curve: DatabentoStrategyCurvePoint[];
+  rate: {
+    currency: string;
+    percent: number;
+    product: string | null;
+    contracts: { symbol: string; expiration: string; price: number; rate: number }[];
+  } | null;
+  volatility: { percent: number; sampleSize: number; symbol: string; method: string } | null;
+  warnings: string[];
+};
+
+export type DatabentoStrategyRequest = {
+  appSymbol: string;
+  currency: string;
+  hedgeStart: string;
+  monthsToHedge: number;
+};
+
+export function quoteDatabentoStrategy(
+  phase: "definitions" | "prices",
+  request: DatabentoStrategyRequest,
+  definitions?: { futures: DatabentoOutright[]; rateOutrights: DatabentoOutright[] },
+) {
+  return invokeDatabento<DatabentoStrategyQuote>({
+    action: "quoteStrategy",
+    phase,
+    ...request,
+    ...definitions,
+  });
+}
+
+export function fetchDatabentoStrategyDefinitions(
+  request: DatabentoStrategyRequest,
+  acceptedCostUsd: number,
+) {
+  return invokeDatabento<{
+    success: boolean;
+    quotedCostUsd: number;
+    maturityDate: string;
+    futures: DatabentoOutright[];
+    rateOutrights: DatabentoOutright[];
+  }>({
+    action: "fetchStrategy",
+    phase: "definitions",
+    confirm: true,
+    acceptedCostUsd,
+    ...request,
+  });
+}
+
+export function fetchDatabentoStrategyPrices(
+  request: DatabentoStrategyRequest,
+  definitions: { futures: DatabentoOutright[]; rateOutrights: DatabentoOutright[] },
+  acceptedCostUsd: number,
+) {
+  return invokeDatabento<DatabentoStrategyPrices>({
+    action: "fetchStrategy",
+    phase: "prices",
+    confirm: true,
+    acceptedCostUsd,
+    ...request,
+    ...definitions,
+  });
+}
+
+export type DatabentoTerminalPhase =
+  | "futures-definitions"
+  | "futures-prices"
+  | "rate-definitions"
+  | "rate-prices"
+  | "option-definitions"
+  | "option-prices";
+
+export type DatabentoTerminalQuote = {
+  success: boolean;
+  phase: DatabentoTerminalPhase;
+  costUsd: number;
+  billableBytes: number;
+  recordCount: number;
+  legs: { name: string; symbols: string[]; costUsd: number; billableBytes: number; recordCount: number }[];
+  note?: string;
+};
+
+export type DatabentoTerminalOption = {
+  symbol: string;
+  underlying: string;
+  expiration: string;
+  strike: number;
+  right: "C" | "P";
+};
+
+export type DatabentoTerminalPrice = {
+  symbol: string;
+  price: number;
+  asOf: string;
+  source?: "settlement" | "close";
+  venueIv?: number;
+};
+
+export function quoteDatabentoTerminal(phase: DatabentoTerminalPhase, payload: Record<string, unknown>) {
+  return invokeDatabento<DatabentoTerminalQuote>({ action: "quoteTerminal", phase, ...payload });
+}
+
+export function fetchDatabentoTerminal<T>(phase: DatabentoTerminalPhase, payload: Record<string, unknown>, acceptedCostUsd: number) {
+  return invokeDatabento<T>({ action: "fetchTerminal", phase, confirm: true, acceptedCostUsd, ...payload });
+}
+
 export function formatUsd(value: number): string {
   if (!Number.isFinite(value)) return "—";
   if (value === 0) return "$0.00";

@@ -1,25 +1,24 @@
-import { FXExtractionData } from "@/types/chat";
+import { CommodityExtractionData } from "@/types/chat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowDownRight, ArrowUpRight, Calendar, DollarSign, TrendingDown, TrendingUp, Target, Percent, Shield } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Calendar, Package, TrendingDown, TrendingUp, Target, Shield } from "lucide-react";
 
-interface FXDataCardProps {
-  data: FXExtractionData;
-  isForex?: boolean;
+interface CommodityDataCardProps {
+  data: CommodityExtractionData;
 }
 
-export function FXDataCard({ data, isForex = true }: FXDataCardProps) {
-  const formatAmount = (amount: number | null) => {
-    if (amount === null) return "—";
-    if (amount >= 1000000) return `${(amount / 1000000).toFixed(2)}M`;
-    if (amount >= 1000) return `${(amount / 1000).toFixed(0)}K`;
-    return amount.toLocaleString();
+export function CommodityDataCard({ data }: CommodityDataCardProps) {
+  const formatQuantity = (quantity: number | null) => {
+    if (quantity === null) return "—";
+    if (quantity >= 1000000) return `${(quantity / 1000000).toFixed(2)}M`;
+    if (quantity >= 1000) return `${(quantity / 1000).toFixed(0)}K`;
+    return quantity.toLocaleString();
   };
 
-  const formatMaturity = (maturity: string | null) => {
+  const formatMaturity = (maturity: string | number | null) => {
     if (maturity === null) return "—";
-    const num = parseFloat(maturity);
-    if (isNaN(num)) return maturity;
+    const num = typeof maturity === "number" ? maturity : parseFloat(maturity);
+    if (Number.isNaN(num)) return String(maturity);
     if (num < 1) {
       const months = Math.round(num * 12);
       return `${months} mois`;
@@ -27,26 +26,22 @@ export function FXDataCard({ data, isForex = true }: FXDataCardProps) {
     return `${num.toFixed(2)} an${num > 1 ? "s" : ""}`;
   };
 
-  const getHedgeDirectionLabel = (hedgeDir: "upside" | "downside" | null) => {
-    if (!hedgeDir) return null;
-    if (hedgeDir === "upside") {
-      return isForex ? "Protection hausse" : "Protection contre hausse prix";
-    }
-    return isForex ? "Protection baisse" : "Protection contre baisse prix";
-  };
+  const hedgeLabel = data.hedgeDirection === "upside"
+    ? "Protection contre une hausse des prix"
+    : "Protection contre une baisse des prix";
 
   return (
     <Card className="mt-4 bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <DollarSign className="h-5 w-5 text-primary" />
-          {isForex ? "Récapitulatif de la Stratégie FX" : "Récapitulatif de la Stratégie Commodities"}
+          <Package className="h-5 w-5 text-primary" />
+          Récapitulatif de la stratégie commodities
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="flex items-center gap-3">
-          <div className={`p-2 rounded-lg ${data.direction === "receive" ? "bg-green-500/10" : "bg-red-500/10"}`}>
-            {data.direction === "receive" ? (
+          <div className={`p-2 rounded-lg ${data.exposure === "buy" ? "bg-green-500/10" : "bg-red-500/10"}`}>
+            {data.exposure === "buy" ? (
               <ArrowDownRight className="h-5 w-5 text-green-500" />
             ) : (
               <ArrowUpRight className="h-5 w-5 text-red-500" />
@@ -54,14 +49,14 @@ export function FXDataCard({ data, isForex = true }: FXDataCardProps) {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">
-              {data.direction === "receive" ? "À recevoir" : "À payer"}
+              {data.exposure === "buy" ? "Besoin d'acheter" : "Besoin de vendre"}
             </p>
             <p className="text-xl font-bold">
-              {formatAmount(data.amount)} {data.currency}
+              {formatQuantity(data.quantity)} {data.unit || ""} {data.commodity || ""}
             </p>
           </div>
           <Badge variant="outline" className="ml-auto">
-            Base: {data.baseCurrency || "—"}
+            {data.commodity || "—"}
           </Badge>
         </div>
 
@@ -75,21 +70,21 @@ export function FXDataCard({ data, isForex = true }: FXDataCardProps) {
           </div>
 
           <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
-            <Percent className="h-4 w-4 text-muted-foreground" />
+            <Package className="h-4 w-4 text-muted-foreground" />
             <div>
-              <p className="text-xs text-muted-foreground">Taux actuel</p>
+              <p className="text-xs text-muted-foreground">Prix actuel</p>
               <p className="font-medium">
-                {data.currentRate !== null ? data.currentRate.toFixed(4) : "—"}
+                {data.currentPrice !== null ? data.currentPrice.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "—"}
               </p>
             </div>
           </div>
 
-          {data.Barriere !== null && (
+          {data.barrier !== null && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
               <Target className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground">Barrière</p>
-                <p className="font-medium">{data.Barriere.toFixed(4)}</p>
+                <p className="text-xs text-muted-foreground">Niveau de protection</p>
+                <p className="font-medium">{data.barrier.toLocaleString(undefined, { maximumFractionDigits: 4 })}</p>
               </div>
             </div>
           )}
@@ -107,17 +102,11 @@ export function FXDataCard({ data, isForex = true }: FXDataCardProps) {
                   ) : (
                     <TrendingDown className="h-4 w-4 text-red-500" />
                   )}
-                  <p className="font-medium">{getHedgeDirectionLabel(data.hedgeDirection)}</p>
+                  <p className="font-medium">{hedgeLabel}</p>
                 </div>
               </div>
             </div>
           )}
-        </div>
-
-        <div className="pt-2 border-t border-border/50">
-          <p className="text-sm text-center text-muted-foreground">
-            {isForex ? "Paire" : "Commodity"}: <span className="font-semibold text-foreground">{data.currency}/{data.baseCurrency}</span>
-          </p>
         </div>
       </CardContent>
     </Card>

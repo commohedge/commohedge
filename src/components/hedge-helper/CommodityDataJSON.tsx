@@ -1,13 +1,13 @@
-import { FXExtractionData } from "@/types/chat";
+import { CommodityExtractionData } from "@/types/chat";
 import { Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 
-interface FXDataJSONProps {
-  data: FXExtractionData;
+interface CommodityDataJSONProps {
+  data: CommodityExtractionData;
 }
 
-export function FXDataJSON({ data }: FXDataJSONProps) {
+export function CommodityDataJSON({ data }: CommodityDataJSONProps) {
   const [copied, setCopied] = useState(false);
 
   const jsonString = JSON.stringify(data, null, 2);
@@ -21,7 +21,7 @@ export function FXDataJSON({ data }: FXDataJSONProps) {
   return (
     <div className="mt-4 relative">
       <div className="flex items-center justify-between px-3 py-2 bg-muted rounded-t-lg border border-border border-b-0">
-        <span className="text-xs font-medium text-muted-foreground">FX_DATA</span>
+        <span className="text-xs font-medium text-muted-foreground">COMMO_DATA</span>
         <Button
           variant="ghost"
           size="sm"

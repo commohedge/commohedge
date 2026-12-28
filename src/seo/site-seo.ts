@@ -121,6 +121,7 @@ const APP_TITLE_HINTS: { prefix: string; label: string }[] = [
   { prefix: "/rate-explorer", label: "Rate explorer" },
   { prefix: "/hedge-helper", label: "Hedge assistant" },
   { prefix: "/ticker-peek-pro", label: "Data Terminal" },
+  { prefix: "/databento-terminal", label: "Databento Terminal" },
   { prefix: "/saved", label: "Saved" },
   { prefix: "/auth", label: "Authentication" },
 ];

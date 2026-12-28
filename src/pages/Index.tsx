@@ -17,7 +17,7 @@
  * - Monte Carlo Drift: (b - 0.5 * σ²) for commodity price dynamics
  */
 
-import React, { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Fragment } from 'react';
 import StrategyImportService from '../services/StrategyImportService';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -94,6 +94,9 @@ import {
 } from '@/lib/ticker-peek-pro/barchart';
 import { interpolateSurface } from '@/lib/ticker-peek-pro/volSurfaceInterpolation';
 import { getOrBuildCurve, interpolatePrice as interpolateFuturesPrice, type FuturesCurvePoint } from '@/lib/ticker-peek-pro/futuresCurve';
+import { DatabentoStrategyDialog } from '@/components/DatabentoStrategyDialog';
+import { DATABENTO_STRATEGY_PRODUCTS, databentoProductForSymbol } from '@/services/databentoStrategyProducts';
+import type { DatabentoStrategyPrices } from '@/services/databentoApi';
 
 export { formatDateLocal } from '@/services/PricingService';
 
@@ -762,6 +765,16 @@ const Index = () => {
   const [tppSurfacePoints, setTppSurfacePoints] = useState<TppSurfacePoint[]>([]);
   const [tppFutures, setTppFutures] = useState<TppFuturesContract[]>([]);
 
+  const [useDatabento, setUseDatabento] = useState(() => {
+    try {
+      const saved = localStorage.getItem('calculatorState');
+      return saved ? JSON.parse(saved).useDatabento === true : false;
+    } catch { return false; }
+  });
+  const [databentoDialogOpen, setDatabentoDialogOpen] = useState(false);
+  const [databentoLoaded, setDatabentoLoaded] = useState<DatabentoStrategyPrices | null>(null);
+  const [databentoCurve, setDatabentoCurve] = useState<FuturesCurvePoint[]>([]);
+
   // 🎯 Obtenir la devise de la commodity sélectionnée
   // Si on utilise des données réelles, essayer de récupérer la devise depuis la commodity
   const getSelectedCurrency = useMemo(() => {
@@ -785,7 +798,7 @@ const Index = () => {
 
   // 🎯 Synchroniser automatiquement le Risk-free Rate avec le Bank Rate quand la commodity change
   useEffect(() => {
-    if (!isCurveMode && getSelectedCurrency) {
+    if (!useDatabento && !isCurveMode && getSelectedCurrency) {
       const syncRate = async () => {
         const bankRate = await getBankRateForCurrency(getSelectedCurrency);
         if (bankRate !== null) {
@@ -813,7 +826,7 @@ const Index = () => {
       
       syncRate();
     }
-  }, [getSelectedCurrency, isCurveMode, getBankRateForCurrency]);
+  }, [getSelectedCurrency, isCurveMode, getBankRateForCurrency, useDatabento]);
 
   // ✅ Helper function to map CURRENCY_PAIRS category to CommodityCategory
   const mapCurrencyPairCategoryToDomain = (category: string): CommodityCategory | null => {
@@ -1070,6 +1083,19 @@ const Index = () => {
       loadTppData(params.currencyPair.symbol);
     }
   }, [useTickerPeekPro, params.currencyPair?.symbol]);
+
+  const databentoSelectionRef = useRef(`${params.currencyPair?.symbol}|${params.startDate}|${params.monthsToHedge}`);
+  useEffect(() => {
+    const key = `${params.currencyPair?.symbol}|${params.startDate}|${params.monthsToHedge}`;
+    if (!useDatabento) {
+      databentoSelectionRef.current = key;
+      return;
+    }
+    if (databentoSelectionRef.current === key) return;
+    databentoSelectionRef.current = key;
+    setDatabentoLoaded(null);
+    setDatabentoCurve([]);
+  }, [useDatabento, params.currencyPair?.symbol, params.startDate, params.monthsToHedge]);
 
   // Strategy components state
   const [strategy, setStrategy] = useState(() => {
@@ -1983,6 +2009,11 @@ const Index = () => {
     let curvePoints: FuturesCurvePoint[] = [];
     if (useTickerPeekPro && tppFutures.length >= 2 && params.currencyPair?.symbol) {
       curvePoints = getOrBuildCurve(params.currencyPair.symbol, tppFutures, calculationStartDate);
+    } else if (useDatabento && databentoCurve.length >= 2) {
+      curvePoints = databentoCurve.map((point) => ({
+        ...point,
+        dte: Math.round((new Date(`${point.dateIso}T00:00:00`).getTime() - calculationStartDate.getTime()) / 86400000),
+      }));
     }
 
     // Suivi des options knocked out
@@ -2119,14 +2150,37 @@ const Index = () => {
     });
 
     // Per-maturity rate: interpolated from Rate Explorer when "Use real interest rate" is on
-    const getRateForMaturity = (ttmYears: number): number =>
-      useRealInterestRate && getSelectedCurrency ? getRate(getSelectedCurrency, ttmYears) : strategyBuilderAnnualPercentToDecimal(params.interestRate);
+    const databentoRateOn = (maturityIso: string): number | null => {
+      const points = [...(databentoLoaded?.rate?.contracts || [])].sort((a, b) => a.expiration.localeCompare(b.expiration));
+      if (!points.length) return null;
+      if (maturityIso <= points[0].expiration) return points[0].rate / 100;
+      if (maturityIso >= points[points.length - 1].expiration) return points[points.length - 1].rate / 100;
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i];
+        const b = points[i + 1];
+        if (maturityIso >= a.expiration && maturityIso <= b.expiration) {
+          const span = Date.parse(b.expiration) - Date.parse(a.expiration);
+          const w = span === 0 ? 0 : (Date.parse(maturityIso) - Date.parse(a.expiration)) / span;
+          return (a.rate + (b.rate - a.rate) * w) / 100;
+        }
+      }
+      return points[0].rate / 100;
+    };
+    const getRateForMaturity = (ttmYears: number, maturityIso?: string): number => {
+      if (useDatabento && maturityIso) {
+        const fromCurve = databentoRateOn(maturityIso);
+        if (fromCurve != null) return fromCurve;
+      }
+      return !useDatabento && useRealInterestRate && getSelectedCurrency
+        ? getRate(getSelectedCurrency, ttmYears)
+        : strategyBuilderAnnualPercentToDecimal(params.interestRate);
+    };
     const swapR = timeToMaturities.length > 0
-      ? timeToMaturities.reduce((acc, tt) => acc + getRateForMaturity(tt), 0) / timeToMaturities.length
+      ? timeToMaturities.reduce((acc, tt, idx) => acc + getRateForMaturity(tt, formatDateLocal(months[idx])), 0) / timeToMaturities.length
       : strategyBuilderAnnualPercentToDecimal(params.interestRate);
     const swapForwards = months.map((_, idx) => {
       const mKey = `${months[idx].getFullYear()}-${months[idx].getMonth() + 1}`;
-      const rate = getRateForMaturity(timeToMaturities[idx]);
+      const rate = getRateForMaturity(timeToMaturities[idx], formatDateLocal(months[idx]));
       return manualForwards[mKey] || calculateCommodityForwardPrice(initialSpotPrice, rate, 0, 0, timeToMaturities[idx]);
     });
     const swapPriceComputed = calculateSwapPrice(swapForwards, timeToMaturities, swapR);
@@ -2139,12 +2193,12 @@ const Index = () => {
       const maturityIndex = monthlyIndices[i]; // Add the maturityIndex definition
       const t = timeToMaturities[i]; // raw ACT/365.25 TTM for pricing & rate
       const dte = daysToMaturityFromYearsAct36525(t); // integer days for IV/forward curve lookups only
-      const r = getRateForMaturity(t);
+      const r = getRateForMaturity(t, formatDateLocal(date));
       
       // Get forward price: TPP interpolated by maturity, else manual or cost-of-carry
         const monthKey = `${date.getFullYear()}-${date.getMonth() + 1}`;
       const forward = (() => {
-        if (useTickerPeekPro && curvePoints.length >= 2) {
+        if ((useTickerPeekPro || useDatabento) && curvePoints.length >= 2) {
           const interpolated = interpolateFuturesPrice(curvePoints, dte);
           if (interpolated != null) return interpolated;
         }
@@ -2700,7 +2754,7 @@ const Index = () => {
     setResults(detailedResults);
 
     // Ticker Peek Pro: fill Detailed Results table (forward & IV) from TPP data
-    if (useTickerPeekPro && (curvePoints.length >= 2 || tppSurfacePoints.length > 0)) {
+    if ((useTickerPeekPro || useDatabento) && (curvePoints.length >= 2 || tppSurfacePoints.length > 0)) {
       const tppForwards: Record<string, number> = {};
       if (curvePoints.length >= 2) {
         months.forEach((date, idx) => {
@@ -5349,13 +5403,17 @@ const Index = () => {
                   <div className="flex items-center gap-2">
                     <Switch
                       checked={useRealData}
-                      disabled={useTickerPeekPro}
+                      disabled={useTickerPeekPro || useDatabento}
                       onCheckedChange={(checked) => {
                         setUseRealData(checked);
                         try {
                           const savedState = localStorage.getItem('calculatorState');
                           const state = savedState ? JSON.parse(savedState) : {};
                           state.useRealData = checked;
+                          if (checked) {
+                            setUseDatabento(false);
+                            state.useDatabento = false;
+                          }
                           localStorage.setItem('calculatorState', JSON.stringify(state));
                         } catch (error) { console.warn('Error saving useRealData:', error); }
                       }}
@@ -5376,12 +5434,16 @@ const Index = () => {
                       checked={useTickerPeekPro}
                       onCheckedChange={(checked) => {
                         setUseTickerPeekPro(checked);
-                        if (checked) setUseRealData(false);
+                        if (checked) {
+                          setUseRealData(false);
+                          setUseDatabento(false);
+                        }
                       try {
                         const savedState = localStorage.getItem('calculatorState');
                         const state = savedState ? JSON.parse(savedState) : {};
                           state.useTickerPeekPro = checked;
                           state.useRealData = checked ? false : state.useRealData;
+                          if (checked) state.useDatabento = false;
                         localStorage.setItem('calculatorState', JSON.stringify(state));
                         } catch (error) { console.warn('Error saving useTickerPeekPro:', error); }
                       }}
@@ -5402,6 +5464,102 @@ const Index = () => {
                 {useTickerPeekPro && (
                   <p className="text-xs text-muted-foreground">Cash price from Data Terminal futures and IV surface for volatility — same source as Pricers.</p>
                 )}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={useDatabento}
+                      onCheckedChange={(checked) => {
+                        setUseDatabento(checked);
+                        if (checked) {
+                          setUseRealData(false);
+                          setUseTickerPeekPro(false);
+                          const mapped = databentoProductForSymbol(params.currencyPair?.symbol) || DATABENTO_STRATEGY_PRODUCTS[0];
+                          setParams((prev) => ({
+                            ...prev,
+                            currencyPair: {
+                              symbol: mapped.symbol,
+                              name: mapped.name,
+                              base: prev.currencyPair?.base || "USD",
+                              quote: mapped.currency,
+                              category: mapped.category,
+                              defaultSpotRate: prev.spotPrice,
+                            },
+                          }));
+                        }
+                        try {
+                          const savedState = localStorage.getItem('calculatorState');
+                          const state = savedState ? JSON.parse(savedState) : {};
+                          state.useDatabento = checked;
+                          if (checked) {
+                            state.useRealData = false;
+                            state.useTickerPeekPro = false;
+                          }
+                          localStorage.setItem('calculatorState', JSON.stringify(state));
+                        } catch (error) { console.warn('Error saving useDatabento:', error); }
+                      }}
+                    />
+                    <label className="text-sm font-medium text-foreground cursor-pointer">
+                      Use Data from Databento
+                    </label>
+                  </div>
+                  {useDatabento && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setDatabentoDialogOpen(true)}>
+                      Estimate cost and load
+                    </Button>
+                  )}
+                </div>
+                {useDatabento && (
+                  <p className="text-xs text-muted-foreground">
+                    Futures price of the hedge maturity, the {params.currencyPair?.quote || "USD"} rate for that maturity, and historical volatility of that contract.
+                    Prices stay in the exchange unit. Nothing is downloaded until you confirm the cost.
+                    {databentoLoaded && (
+                      <> Loaded {databentoLoaded.future.symbol} expiring {databentoLoaded.future.expiration}: {databentoLoaded.future.price}
+                        {databentoLoaded.volatility ? ` · vol ${databentoLoaded.volatility.percent.toFixed(1)}% from ${databentoLoaded.volatility.sampleSize} daily returns of ${databentoLoaded.volatility.symbol}` : ""}.
+                        Each hedge month uses its own futures price from the curve and its own rate interpolated between
+                        {(databentoLoaded.rate?.contracts || []).map((c) => ` ${c.symbol} ${c.rate.toFixed(2)}%`).join(",") || " the rate contracts"}.
+                      </>
+                    )}
+                  </p>
+                )}
+                <DatabentoStrategyDialog
+                  open={databentoDialogOpen}
+                  onOpenChange={setDatabentoDialogOpen}
+                  request={useDatabento && params.currencyPair?.symbol ? {
+                    appSymbol: params.currencyPair.symbol,
+                    currency: params.currencyPair.quote || "USD",
+                    hedgeStart: params.startDate,
+                    monthsToHedge: params.monthsToHedge,
+                  } : null}
+                  onLoaded={(result) => {
+                    setDatabentoLoaded(result);
+                    setParams((prev) => ({
+                      ...prev,
+                      spotPrice: result.future.price,
+                      interestRate: result.rate ? result.rate.percent : prev.interestRate,
+                    }));
+                    setInitialSpotPrice(result.future.price);
+                    if (result.volatility) {
+                      setStrategy((prev) => prev.map((component) => ({ ...component, volatility: Math.round(result.volatility!.percent * 10) / 10 })));
+                    }
+                    try {
+                      localStorage.setItem("databentoStrategySnapshot", JSON.stringify({
+                        key: `${params.currencyPair?.symbol}|${params.startDate}|${params.monthsToHedge}`,
+                        result,
+                      }));
+                    } catch (_) {}
+                    setDatabentoCurve(result.curve.map((point) => ({
+                      dte: 0,
+                      dateIso: point.expiration,
+                      price: point.price,
+                      contract: point.symbol,
+                      month: point.expiration,
+                    })));
+                    toast({
+                      title: "Databento loaded",
+                      description: `${result.future.symbol}: ${result.future.price}${result.warnings.length ? ` · ${result.warnings.join(" ")}` : ""}`,
+                    });
+                  }}
+                />
               </div>
 
               {/* Section 1: Commodity & Dates */}
@@ -5410,12 +5568,29 @@ const Index = () => {
                   <label className="text-sm font-medium text-foreground">Commodity</label>
                   <div className="relative">
                   <Select 
-                    value={params.currencyPair?.symbol || (useTickerPeekPro && tppCurrencies.length > 0 ? tppCurrencies[0].symbol : useRealData && realCommodities.length > 0 ? realCommodities[0].symbol : CURRENCY_PAIRS[0].symbol)} 
+                    value={(useDatabento ? databentoProductForSymbol(params.currencyPair?.symbol)?.symbol : params.currencyPair?.symbol) || (useTickerPeekPro && tppCurrencies.length > 0 ? tppCurrencies[0].symbol : useRealData && realCommodities.length > 0 ? realCommodities[0].symbol : CURRENCY_PAIRS[0].symbol)} 
                     onOpenChange={(open) => {
                       if (!open) setCommoditySearchQuery('');
                     }}
                     onValueChange={(value) => {
-                      if (useTickerPeekPro && tppCurrencies.length > 0) {
+                      if (useDatabento) {
+                        const product = databentoProductForSymbol(value);
+                        if (product) {
+                          setDatabentoLoaded(null);
+                          setDatabentoCurve([]);
+                          setParams({
+                            ...params,
+                            currencyPair: {
+                              symbol: product.symbol,
+                              name: product.name,
+                              base: product.currency,
+                              quote: product.currency,
+                              category: product.category,
+                              defaultSpotRate: params.spotPrice,
+                            },
+                          });
+                        }
+                      } else if (useTickerPeekPro && tppCurrencies.length > 0) {
                         const tppItem = tppCurrencies.find(c => c.symbol === value);
                         if (tppItem) {
                           const tppCategoryMap: Record<string, 'energy' | 'metals' | 'agriculture' | 'livestock' | 'majors' | 'crosses' | 'others'> = {
@@ -5482,7 +5657,15 @@ const Index = () => {
                       <SelectValue placeholder={useRealData && loadingRealCommodities ? "Loading commodities..." : useTickerPeekPro && tppLoadingCurrencies ? "Loading TPP..." : "Select commodity"} />
                     </SelectTrigger>
                     <SelectContent>
-                      {useTickerPeekPro && tppCurrencies.length > 0 ? (
+                      {useDatabento ? (
+                        <>
+                          {DATABENTO_STRATEGY_PRODUCTS.map((product) => (
+                            <SelectItem key={product.symbol} value={product.symbol}>
+                              {product.symbol} · {product.name} · {product.currency}
+                            </SelectItem>
+                          ))}
+                        </>
+                      ) : useTickerPeekPro && tppCurrencies.length > 0 ? (
                         // Ticker Peek Pro currencies grouped by category
                         <>
                           {(Object.entries(tppCurrenciesByCategory) as [keyof typeof tppCurrenciesByCategory, TppCurrencyData[]][]).map(([cat, list]) => {

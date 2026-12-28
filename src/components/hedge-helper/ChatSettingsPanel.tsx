@@ -1,11 +1,11 @@
-import { Settings, Database, Zap, MessageSquare, LayoutGrid, Code, TrendingUp, Wheat, Key, Save } from "lucide-react";
+import { Settings, Database, Zap, MessageSquare, LayoutGrid, Code, Key, Save } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChatSettings, ResponseStyle, FXDisplayMode, AssetClass } from "@/types/chat";
+import { ChatSettings, ResponseStyle, DisplayMode, ChatProvider } from "@/types/chat";
+import { HedgeAssistantApiKeysForm } from "./HedgeAssistantApiKeysForm";
 import {
   Sheet,
   SheetContent,
@@ -28,14 +28,9 @@ const RESPONSE_STYLES: { value: ResponseStyle; label: string; description: strin
   { value: "technical", label: "Technique", description: "Jargon financier avancé" },
 ];
 
-const FX_DISPLAY_MODES: { value: FXDisplayMode; label: string; description: string; icon: typeof LayoutGrid }[] = [
+const DISPLAY_MODES: { value: DisplayMode; label: string; description: string; icon: typeof LayoutGrid }[] = [
   { value: "card", label: "Carte visuelle", description: "Affichage graphique structuré", icon: LayoutGrid },
   { value: "json", label: "JSON", description: "Format brut pour développeurs", icon: Code },
-];
-
-const ASSET_CLASSES: { value: AssetClass; label: string; description: string; icon: typeof TrendingUp }[] = [
-  { value: "forex", label: "Forex", description: "Devises et change", icon: TrendingUp },
-  { value: "commodities", label: "Commodities", description: "Matières premières", icon: Wheat },
 ];
 
 export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSettingsPanelProps) {
@@ -58,7 +53,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
             Configuration de l'Assistant
           </SheetTitle>
           <SheetDescription>
-            Personnalisez le comportement de Hedge Assistant (modèle Gemini 2.5 Flash). Cliquez sur Enregistrer pour conserver les paramètres.
+            Personnalisez le comportement de Hedge Assistant. Choisissez Gemini ou Grok. Les clés API sont lues depuis les secrets Supabase.
           </SheetDescription>
           {onSave && (
             <Button onClick={onSave} className="mt-2 gap-2" size="sm">
@@ -81,36 +76,6 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
           </TabsList>
 
           <TabsContent value="assistant" className="space-y-6 mt-6">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              <Label className="text-sm font-medium">Classe d'actifs</Label>
-            </div>
-            <RadioGroup
-              value={settings.assetClass}
-              onValueChange={(value) => updateSetting("assetClass", value as AssetClass)}
-              className="grid grid-cols-2 gap-2"
-            >
-              {ASSET_CLASSES.map((asset) => (
-                <div
-                  key={asset.value}
-                  className={`flex items-center space-x-3 rounded-lg border p-3 hover:bg-secondary/50 transition-colors ${
-                    settings.assetClass === asset.value ? "border-primary bg-primary/5" : "border-border"
-                  }`}
-                >
-                  <RadioGroupItem value={asset.value} id={`asset-${asset.value}`} />
-                  <div className="flex-1">
-                    <Label htmlFor={`asset-${asset.value}`} className="font-medium cursor-pointer flex items-center gap-2">
-                      <asset.icon className="h-4 w-4" />
-                      {asset.label}
-                    </Label>
-                    <p className="text-xs text-muted-foreground">{asset.description}</p>
-                  </div>
-                </div>
-              ))}
-            </RadioGroup>
-          </div>
-
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-primary" />
@@ -151,7 +116,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
                     Accès Market Data
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Rechercher les taux spot, forwards, volatilités
+                    Utiliser les prix commodities de l'application
                   </p>
                 </div>
               </div>
@@ -187,21 +152,21 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-primary" />
-              <Label className="text-sm font-medium">Affichage des données extraites (FX / Commodities)</Label>
+              <Label className="text-sm font-medium">Affichage des données extraites</Label>
             </div>
             <RadioGroup
-              value={settings.fxDisplayMode}
-              onValueChange={(value) => updateSetting("fxDisplayMode", value as FXDisplayMode)}
+              value={settings.displayMode}
+              onValueChange={(value) => updateSetting("displayMode", value as DisplayMode)}
               className="grid grid-cols-2 gap-2"
             >
-              {FX_DISPLAY_MODES.map((mode) => (
+              {DISPLAY_MODES.map((mode) => (
                 <div
                   key={mode.value}
                   className="flex items-center space-x-3 rounded-lg border border-border p-3 hover:bg-secondary/50 transition-colors"
                 >
-                  <RadioGroupItem value={mode.value} id={`fx-${mode.value}`} />
+                  <RadioGroupItem value={mode.value} id={`display-${mode.value}`} />
                   <div className="flex-1">
-                    <Label htmlFor={`fx-${mode.value}`} className="font-medium cursor-pointer flex items-center gap-2">
+                    <Label htmlFor={`display-${mode.value}`} className="font-medium cursor-pointer flex items-center gap-2">
                       <mode.icon className="h-4 w-4" />
                       {mode.label}
                     </Label>
@@ -230,36 +195,10 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
           </TabsContent>
 
           <TabsContent value="api" className="space-y-4 mt-6">
-            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <Key className="h-5 w-5 text-primary" />
-                <Label className="text-sm font-medium">Clé API Gemini 2.5 Flash</Label>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Le chat utilise le modèle <strong>Gemini 2.5 Flash</strong>. Pour utiliser votre propre quota, saisissez votre clé API Google AI Studio (Generative Language API). Sinon, le service par défaut est utilisé.
-              </p>
-              <Input
-                type="password"
-                id="gemini-api-key"
-                placeholder="AIza..."
-                value={settings.geminiApiKey ?? ""}
-                onChange={(e) => updateSetting("geminiApiKey", e.target.value)}
-                className="font-mono text-sm"
-                autoComplete="off"
-              />
-              <p className="text-xs text-muted-foreground">
-                Obtenez une clé sur{" "}
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary underline hover:no-underline"
-                >
-                  Google AI Studio
-                </a>
-                . La clé reste dans votre navigateur et n'est pas stockée sur nos serveurs.
-              </p>
-            </div>
+            <HedgeAssistantApiKeysForm
+              provider={settings.provider}
+              onProviderChange={(provider: ChatProvider) => updateSetting("provider", provider)}
+            />
           </TabsContent>
         </Tabs>
       </SheetContent>

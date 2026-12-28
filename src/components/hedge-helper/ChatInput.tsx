@@ -9,7 +9,7 @@ interface ChatInputProps {
   placeholder?: string;
 }
 
-export function ChatInput({ onSend, isLoading, placeholder = "Posez votre question sur le hedging FX ou matières premières..." }: ChatInputProps) {
+export function ChatInput({ onSend, isLoading, placeholder = "Posez votre question sur le hedging des matières premières..." }: ChatInputProps) {
   const [input, setInput] = useState("");
 
   const handleSubmit = (e: FormEvent) => {
