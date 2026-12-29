@@ -1,10 +1,10 @@
-import { Settings, Database, Zap, MessageSquare, LayoutGrid, Code, Key, Save } from "lucide-react";
+import { Settings, Database, Zap, MessageSquare, LayoutGrid, Code, Key, Save, TrendingUp, Wheat } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChatSettings, ResponseStyle, DisplayMode, ChatProvider } from "@/types/chat";
+import { ChatSettings, ResponseStyle, DisplayMode, ChatProvider, AssetClass } from "@/types/chat";
 import { HedgeAssistantApiKeysForm } from "./HedgeAssistantApiKeysForm";
 import {
   Sheet,
@@ -31,6 +31,11 @@ const RESPONSE_STYLES: { value: ResponseStyle; label: string; description: strin
 const DISPLAY_MODES: { value: DisplayMode; label: string; description: string; icon: typeof LayoutGrid }[] = [
   { value: "card", label: "Carte visuelle", description: "Affichage graphique structuré", icon: LayoutGrid },
   { value: "json", label: "JSON", description: "Format brut pour développeurs", icon: Code },
+];
+
+const ASSET_CLASSES: { value: AssetClass; label: string; description: string; icon: typeof TrendingUp }[] = [
+  { value: "forex", label: "Forex", description: "Devises et change", icon: TrendingUp },
+  { value: "commodities", label: "Commodities", description: "Matières premières", icon: Wheat },
 ];
 
 export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSettingsPanelProps) {
@@ -77,6 +82,33 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
 
           <TabsContent value="assistant" className="space-y-6 mt-6">
           <div className="space-y-3">
+            <Label className="text-sm font-medium">Classe d'actifs</Label>
+            <RadioGroup
+              value={settings.assetClass}
+              onValueChange={(value) => updateSetting("assetClass", value as AssetClass)}
+              className="grid grid-cols-2 gap-2"
+            >
+              {ASSET_CLASSES.map((asset) => (
+                <div
+                  key={asset.value}
+                  className={`flex items-center space-x-3 rounded-lg border p-3 hover:bg-secondary/50 transition-colors ${
+                    settings.assetClass === asset.value ? "border-primary bg-primary/5" : "border-border"
+                  }`}
+                >
+                  <RadioGroupItem value={asset.value} id={`asset-${asset.value}`} />
+                  <div className="flex-1">
+                    <Label htmlFor={`asset-${asset.value}`} className="font-medium cursor-pointer flex items-center gap-2">
+                      <asset.icon className="h-4 w-4" />
+                      {asset.label}
+                    </Label>
+                    <p className="text-xs text-muted-foreground">{asset.description}</p>
+                  </div>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-primary" />
               <Label className="text-sm font-medium">Style de réponse</Label>
@@ -116,7 +148,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
                     Accès Market Data
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Utiliser les prix commodities de l'application
+                    Utiliser les taux FX et les prix commodities
                   </p>
                 </div>
               </div>

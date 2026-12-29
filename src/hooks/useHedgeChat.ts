@@ -16,6 +16,7 @@ function loadStoredChatSettings(): ChatSettings {
       ...parsed,
       displayMode: parsed.displayMode ?? parsed.fxDisplayMode ?? DEFAULT_SETTINGS.displayMode,
       provider: parsed.provider === "grok" ? "grok" : "gemini",
+      assetClass: parsed.assetClass === "commodities" ? "commodities" : "forex",
     };
     return merged;
   } catch {
@@ -47,6 +48,7 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
         customInstructions: settings.customInstructions,
         displayMode: settings.displayMode,
         provider: settings.provider,
+        assetClass: settings.assetClass,
       }));
       toast.success("Paramètres enregistrés");
     } catch {

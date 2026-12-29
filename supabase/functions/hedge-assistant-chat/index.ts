@@ -13,6 +13,18 @@ interface ChatSettings {
   customInstructions: string;
   displayMode: "card" | "json";
   provider: "gemini" | "grok";
+  assetClass: "forex" | "commodities";
+}
+
+interface MarketData {
+  rates: Record<string, number>;
+  timestamp: string;
+  pairs: Array<{
+    pair: string;
+    spotRate: number;
+    bid: number;
+    ask: number;
+  }>;
 }
 
 interface AppCommodityContext {
@@ -53,7 +65,30 @@ function getTodayDate(): string {
   return new Date().toISOString().split("T")[0];
 }
 
-const COMMODITIES_SYSTEM_PROMPT = `Tu es le Hedge Assistant de la plateforme CommoHedge, expert en hedging des matières premières. Tu aides les utilisateurs à comprendre et gérer leurs risques prix sur le pétrole, le gaz, les métaux, l'agricole, le fret et le bunker. Stratégies: forwards, futures, swaps, options. Analyse: exposition prix, risque de base, roll yield. Marchés: LME, NYMEX/ICE, CBOT/CME. Tu traites uniquement les matières premières. Si une question porte sur le change, indique que cet assistant couvre seulement les commodities. Ne te présente pas longuement en début de réponse.`;
+const FOREX_SYSTEM_PROMPT = `Tu es le Hedge Assistant de la plateforme CommoHedge, expert en hedging de change et matières premières. Tu aides les utilisateurs à comprendre et gérer leurs risques de change (FOREX) et leurs risques prix. Stratégies: forwards, options, swaps. Analyse des risques et réglementation IFRS 9. Ne te présente pas longuement en début de réponse.`;
+
+const FX_EXTRACTION_INSTRUCTIONS = `
+## MODE EXTRACTION DE DONNÉES FX
+**DATE DU JOUR: ${getTodayDate()}** - Utilise cette date pour calculer le time to maturity.
+IMPORTANT: Quand l'utilisateur exprime une demande de couverture de change (hedging), tu dois:
+1. ANALYSER son message et extraire les informations suivantes:
+### Champs OBLIGATOIRES:
+- amount (number): montant numérique sans devise (ex: 1000000 pour "1M")
+- currency (string): devise du flux (USD, EUR, GBP, CHF, JPY, CAD, AUD, etc.)
+- direction (string): "receive" (je reçois) ou "pay" (je paie)
+- maturity (number): TOUJOURS en format ANNUALISÉ décimal (ex: 0.5 pour 6 mois, 0.25 pour 3 mois)
+- baseCurrency (string): devise de référence du client (EUR, USD, etc.)
+### Champs OPTIONNELS:
+- currentRate (number|null): taux de change currency/baseCurrency - TU DOIS LE CHERCHER via les données de marché
+- Barriere (number|null): niveau de protection souhaité
+- hedgeDirection (string|null): "upside" (hausse) ou "downside" (baisse)
+2. RÈGLES DE CONVERSION: Montants "1M"→1000000, "500K"→500000. Devises: dollar→USD, euro→EUR, etc.
+3. SI UN CHAMP OBLIGATOIRE MANQUE: Tu DOIS demander à l'utilisateur (question avec "?").
+4. POUR currentRate: Utilise les données de marché fournies.
+5. QUAND TOUTES LES DONNÉES SONT COMPLÈTES: Génère à la fin FX_DATA:{"amount":...,"currency":...,"direction":...,"maturity":...,"baseCurrency":...,"currentRate":...,"Barriere":null,"hedgeDirection":...}
+`;
+
+const COMMODITIES_SYSTEM_PROMPT = `Tu es le Hedge Assistant de la plateforme CommoHedge, expert en hedging des matières premières et du change. Tu aides les utilisateurs à comprendre et gérer leurs risques prix sur le pétrole, le gaz, les métaux, l'agricole, le fret et le bunker. Stratégies: forwards, futures, swaps, options. Analyse: exposition prix, risque de base, roll yield. Marchés: LME, NYMEX/ICE, CBOT/CME. Ne te présente pas longuement en début de réponse.`;
 
 const COMMODITIES_EXTRACTION_INSTRUCTIONS = `
 ## MODE EXTRACTION DE DONNÉES COMMODITIES
@@ -94,13 +129,64 @@ function buildAppCommodityContextSection(ctx: AppCommodityContext | null | undef
   return parts.join("\n");
 }
 
+async function fetchMarketData(): Promise<MarketData | null> {
+  try {
+    const response = await fetch("https://api.exchangerate-api.com/v4/latest/USD");
+    if (!response.ok) return null;
+    const data = await response.json();
+    const rates = data.rates as Record<string, number>;
+    const pairs = [
+      { pair: "EUR/USD", spotRate: parseFloat((1 / rates.EUR).toFixed(4)), bid: parseFloat((1 / rates.EUR - 0.0001).toFixed(4)), ask: parseFloat((1 / rates.EUR + 0.0001).toFixed(4)) },
+      { pair: "GBP/USD", spotRate: parseFloat((1 / rates.GBP).toFixed(4)), bid: parseFloat((1 / rates.GBP - 0.0001).toFixed(4)), ask: parseFloat((1 / rates.GBP + 0.0001).toFixed(4)) },
+      { pair: "USD/JPY", spotRate: parseFloat(rates.JPY.toFixed(2)), bid: parseFloat((rates.JPY - 0.01).toFixed(2)), ask: parseFloat((rates.JPY + 0.01).toFixed(2)) },
+      { pair: "USD/CHF", spotRate: parseFloat(rates.CHF.toFixed(4)), bid: parseFloat((rates.CHF - 0.0001).toFixed(4)), ask: parseFloat((rates.CHF + 0.0001).toFixed(4)) },
+      { pair: "EUR/GBP", spotRate: parseFloat((rates.GBP / rates.EUR).toFixed(4)), bid: parseFloat((rates.GBP / rates.EUR - 0.0001).toFixed(4)), ask: parseFloat((rates.GBP / rates.EUR + 0.0001).toFixed(4)) },
+      { pair: "AUD/USD", spotRate: parseFloat((1 / rates.AUD).toFixed(4)), bid: parseFloat((1 / rates.AUD - 0.0001).toFixed(4)), ask: parseFloat((1 / rates.AUD + 0.0001).toFixed(4)) },
+      { pair: "USD/CAD", spotRate: parseFloat(rates.CAD.toFixed(4)), bid: parseFloat((rates.CAD - 0.0001).toFixed(4)), ask: parseFloat((rates.CAD + 0.0001).toFixed(4)) },
+      { pair: "NZD/USD", spotRate: parseFloat((1 / rates.NZD).toFixed(4)), bid: parseFloat((1 / rates.NZD - 0.0001).toFixed(4)), ask: parseFloat((1 / rates.NZD + 0.0001).toFixed(4)) },
+    ];
+    return { rates, timestamp: new Date().toISOString(), pairs };
+  } catch (error) {
+    console.error("Error fetching market data:", error);
+    return null;
+  }
+}
+
+function buildMarketDataContext(marketData: MarketData): string {
+  const pairsInfo = marketData.pairs.map((p) => `- ${p.pair}: Spot ${p.spotRate} (Bid: ${p.bid} / Ask: ${p.ask})`).join("\n");
+  const crossRates: string[] = [];
+  const majors = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"];
+  for (const curr of majors) {
+    if (!marketData.rates[curr]) continue;
+    crossRates.push(`- ${curr}/USD: ${(1 / marketData.rates[curr]).toFixed(6)}`);
+    crossRates.push(`- USD/${curr}: ${marketData.rates[curr].toFixed(6)}`);
+  }
+  for (const curr1 of majors) {
+    for (const curr2 of majors) {
+      if (curr1 !== curr2 && marketData.rates[curr1] && marketData.rates[curr2]) {
+        crossRates.push(`- ${curr1}/${curr2}: ${(marketData.rates[curr2] / marketData.rates[curr1]).toFixed(6)}`);
+      }
+    }
+  }
+  return `
+## DONNÉES DE MARCHÉ FX EN TEMPS RÉEL
+Dernière mise à jour: ${marketData.timestamp}
+**DATE DU JOUR: ${getTodayDate()}**
+### Taux Spot Principaux:
+${pairsInfo}
+### Taux disponibles:
+${crossRates.slice(0, 50).join("\n")}
+IMPORTANT: Utilise UNIQUEMENT ces données pour les taux. Pour currency/baseCurrency: divise taux baseCurrency par taux currency.`;
+}
+
 function buildSystemPrompt(settings: ChatSettings, marketDataContext: string | null): string {
-  let prompt = `${COMMODITIES_SYSTEM_PROMPT}\n${RESPONSE_STYLE_INSTRUCTIONS[settings.responseStyle]}`;
-  prompt += COMMODITIES_EXTRACTION_INSTRUCTIONS;
+  const isForex = settings.assetClass === "forex";
+  let prompt = `${isForex ? FOREX_SYSTEM_PROMPT : COMMODITIES_SYSTEM_PROMPT}\n${RESPONSE_STYLE_INSTRUCTIONS[settings.responseStyle]}`;
+  prompt += isForex ? FX_EXTRACTION_INSTRUCTIONS : COMMODITIES_EXTRACTION_INSTRUCTIONS;
   if (settings.enableMarketData && marketDataContext) prompt += marketDataContext;
   if (settings.enableFunctionCalls) prompt += FUNCTION_CALL_INSTRUCTIONS;
   if (settings.customInstructions?.trim()) prompt += `\n## Instructions Personnalisées\n${settings.customInstructions.trim()}`;
-  prompt += `\n## Limites\n- Tu ne peux pas exécuter de trades. Tu ne traites pas le change. Utilise UNIQUEMENT les données fournies pour les prix.`;
+  prompt += `\n## Limites\n- Tu ne peux pas exécuter de trades. Utilise UNIQUEMENT les données fournies pour les taux et les prix.`;
   return prompt;
 }
 
@@ -196,11 +282,20 @@ Deno.serve(async (req) => {
       customInstructions: settings?.customInstructions || "",
       displayMode: settings?.displayMode || settings?.fxDisplayMode || "card",
       provider: settings?.provider === "grok" ? "grok" : "gemini",
+      assetClass: settings?.assetClass === "commodities" ? "commodities" : "forex",
     };
 
-    const marketDataContext = chatSettings.enableMarketData
-      ? buildAppCommodityContextSection(appCommodityContext) || null
-      : null;
+    let marketDataContext: string | null = null;
+    if (chatSettings.enableMarketData) {
+      if (chatSettings.assetClass === "forex") {
+        const marketData = await fetchMarketData();
+        const fxContext = marketData ? buildMarketDataContext(marketData) : "";
+        const commoContext = buildAppCommodityContextSection(appCommodityContext);
+        marketDataContext = `${fxContext}${commoContext}` || null;
+      } else {
+        marketDataContext = buildAppCommodityContextSection(appCommodityContext) || null;
+      }
+    }
     const systemPrompt = buildSystemPrompt(chatSettings, marketDataContext);
 
     if (chatSettings.provider === "grok") {

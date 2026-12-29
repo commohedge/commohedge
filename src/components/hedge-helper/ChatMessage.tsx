@@ -1,24 +1,35 @@
 import { cn } from "@/lib/utils";
-import { Message, parseCommodityExtractionFromResponse, DisplayMode } from "@/types/chat";
+import { Message, parseCommodityExtractionFromResponse, parseFXExtractionFromResponse, DisplayMode, AssetClass } from "@/types/chat";
 import { Bot, User } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { CommodityDataCard } from "./CommodityDataCard";
 import { CommodityDataJSON } from "./CommodityDataJSON";
+import { FXDataCard } from "./FXDataCard";
+import { FXDataJSON } from "./FXDataJSON";
 import { useMemo } from "react";
 
 interface ChatMessageProps {
   message: Message;
   displayMode?: DisplayMode;
+  assetClass?: AssetClass;
 }
 
-export function ChatMessage({ message, displayMode = "card" }: ChatMessageProps) {
+export function ChatMessage({ message, displayMode = "card", assetClass = "forex" }: ChatMessageProps) {
   const isUser = message.role === "user";
 
-  const { commoData, cleanContent } = useMemo(() => {
-    if (isUser) return { commoData: null, cleanContent: message.content };
+  const { commoData, fxData, cleanContent } = useMemo(() => {
+    if (isUser) return { commoData: null, fxData: null, cleanContent: message.content };
+    if (assetClass === "commodities") {
+      const result = parseCommodityExtractionFromResponse(message.content);
+      if (result.data) return { commoData: result.data, fxData: null, cleanContent: result.cleanContent };
+      const fx = parseFXExtractionFromResponse(message.content);
+      return { commoData: null, fxData: fx.data, cleanContent: fx.cleanContent };
+    }
+    const fx = parseFXExtractionFromResponse(message.content);
+    if (fx.data) return { commoData: null, fxData: fx.data, cleanContent: fx.cleanContent };
     const result = parseCommodityExtractionFromResponse(message.content);
-    return { commoData: result.data, cleanContent: result.cleanContent };
-  }, [message.content, isUser]);
+    return { commoData: result.data, fxData: null, cleanContent: result.cleanContent };
+  }, [message.content, isUser, assetClass]);
 
   return (
     <div
@@ -80,6 +91,11 @@ export function ChatMessage({ message, displayMode = "card" }: ChatMessageProps)
               {cleanContent}
             </ReactMarkdown>
 
+            {fxData && (
+              displayMode === "card"
+                ? <FXDataCard data={fxData} isForex={assetClass === "forex"} />
+                : <FXDataJSON data={fxData} />
+            )}
             {commoData && (
               displayMode === "card"
                 ? <CommodityDataCard data={commoData} />

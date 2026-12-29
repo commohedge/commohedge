@@ -1,4 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useMarketData } from "@/hooks/useMarketData";
+import { MarketRateCard } from "./MarketRateCard";
+import { ForwardRatesTable } from "./ForwardRatesTable";
 import { CommoditySpotCard } from "./CommoditySpotCard";
 import { Activity, Clock, RefreshCw, AlertCircle, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,8 +11,10 @@ import { ScrollArea } from "@/components/ui/ScrollArea";
 import { fetchCommoditiesData, type Commodity, type CommodityCategory } from "@/services/commodityApi";
 import { toast } from "sonner";
 import { useDatabentoQuoteGate } from "@/hooks/useDatabentoQuoteGate";
+import type { AssetClass } from "@/types/chat";
 
 interface MarketDataPanelProps {
+  assetClass?: AssetClass;
   onLiveSpots?: (spots: Record<string, number>, updatedAt: string) => void;
 }
 
@@ -25,8 +30,10 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 type LiveByCategory = Record<string, Commodity[]>;
 
-export function MarketDataPanel({ onLiveSpots }: MarketDataPanelProps) {
+export function MarketDataPanel({ assetClass = "forex", onLiveSpots }: MarketDataPanelProps) {
   const { requestIfDatabento, dialog: databentoQuoteDialog } = useDatabentoQuoteGate();
+  const { rates, forwards, lastUpdate, isLoading, error, refetch } = useMarketData();
+  const isCommodities = assetClass === "commodities";
 
   const [liveByCategory, setLiveByCategory] = useState<LiveByCategory>({});
   const [liveLastUpdated, setLiveLastUpdated] = useState<Date | null>(null);
@@ -61,8 +68,8 @@ export function MarketDataPanel({ onLiveSpots }: MarketDataPanelProps) {
   }, []);
 
   useEffect(() => {
-    fetchLiveCommodities(false);
-  }, [fetchLiveCommodities]);
+    if (isCommodities) fetchLiveCommodities(false);
+  }, [isCommodities, fetchLiveCommodities]);
 
   useEffect(() => {
     if (!onLiveSpots || !liveLastUpdated) return;
@@ -142,25 +149,63 @@ export function MarketDataPanel({ onLiveSpots }: MarketDataPanelProps) {
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              onClick={handleCommodityRefresh}
-              disabled={isLoadingLive}
+              onClick={isCommodities ? handleCommodityRefresh : refetch}
+              disabled={isCommodities ? isLoadingLive : isLoading}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isLoadingLive ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${(isCommodities ? isLoadingLive : isLoading) ? "animate-spin" : ""}`} />
             </Button>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className={`w-2 h-2 rounded-full ${liveError ? "bg-destructive" : "bg-green-500"} animate-pulse`} />
-              <span>{liveError ? "Error" : "Live"}</span>
+              <span className={`w-2 h-2 rounded-full ${(isCommodities ? liveError : error) ? "bg-destructive" : "bg-green-500"} animate-pulse`} />
+              <span>{(isCommodities ? liveError : error) ? "Error" : "Live"}</span>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
-          <span>Updated: {liveLastUpdated ? liveLastUpdated.toLocaleTimeString() : "—"}</span>
+          <span>Updated: {isCommodities ? (liveLastUpdated ? liveLastUpdated.toLocaleTimeString() : "—") : lastUpdate.toLocaleTimeString()}</span>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-0.5">Source: Commodity Market</p>
+        <p className="text-[10px] text-muted-foreground mt-0.5">{isCommodities ? "Source: Commodity Market" : "Source: Exchange rates"}</p>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {!isCommodities ? (
+          <>
+            {error && (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            {isLoading && rates.length === 0 && (
+              <div className="space-y-3">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="h-20 rounded-lg bg-muted/50 animate-pulse" />
+                ))}
+              </div>
+            )}
+            {rates.length > 0 && (
+              <div>
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                  Spot Rates
+                </h3>
+                <div className="grid gap-3">
+                  {rates.map((rate) => (
+                    <MarketRateCard key={rate.pair} rate={rate} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {rates.length > 0 && (
+              <div>
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                  Forward Rates (EUR/USD)
+                </h3>
+                <ForwardRatesTable forwards={forwards} />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
         {liveError && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
             <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -251,6 +296,8 @@ export function MarketDataPanel({ onLiveSpots }: MarketDataPanelProps) {
                 )}
               </div>
             )}
+          </>
+        )}
           </>
         )}
       </div>

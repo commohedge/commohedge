@@ -9,18 +9,20 @@ import {
   MarketDataPanel,
   ChatSettingsPanel,
 } from "@/components/hedge-helper";
-import { Bot, Trash2, Shield, BarChart3, Rocket, Wheat } from "lucide-react";
+import { Bot, Trash2, TrendingUp, Shield, BarChart3, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
 
 const QUICK_ACTIONS = [
-  { icon: Shield, label: "Stratégies de hedging commodities", prompt: "Quelles sont les principales stratégies de couverture pour une entreprise exposée au prix du pétrole, du gaz ou des métaux ?" },
-  { icon: Wheat, label: "Forwards, futures et options", prompt: "Compare les forwards, les futures et les options pour couvrir une exposition matière première. Avantages et inconvénients de chaque instrument ?" },
-  { icon: BarChart3, label: "Analyser mon risque", prompt: "Comment évaluer une exposition au risque matière première ? Quels sont les indicateurs clés : prix, base, roll yield, volatilité ?" },
-  { icon: Shield, label: "Risque de base et roll", prompt: "Quelles stratégies de couverture pour une exposition pétrole (WTI/Brent) ou gaz ? Comment gérer le risque de base et le roll yield ?" },
+  { icon: Shield, label: "Stratégies de hedging FX", prompt: "Quelles sont les principales stratégies de couverture FOREX pour une entreprise exposée au risque EUR/USD ?" },
+  { icon: TrendingUp, label: "Forwards vs Options", prompt: "Compare les forwards et les options pour couvrir une exposition de change ou une exposition matière première. Avantages et inconvénients de chaque instrument ?" },
+  { icon: BarChart3, label: "Analyser mon risque", prompt: "Comment puis-je évaluer mon exposition au risque de change ou au risque matière première ? Quels sont les indicateurs clés à surveiller ?" },
+  { icon: Shield, label: "Hedging commodities", prompt: "Quelles stratégies de couverture pour une exposition pétrole (WTI/Brent) ou gaz ? Comment gérer le risque de base et le roll yield ?" },
 ];
 
-const STRATEGY_PROMPT = `Je souhaite initier une stratégie de couverture sur une matière première (pétrole, gaz, métal, agricole). Peux-tu m'aider à définir les paramètres ?`;
+const STRATEGY_PROMPT_FX = `Je souhaite initier une stratégie de couverture de change. Peux-tu m'aider à définir les paramètres ? (montant, devise, payer/recevoir, échéance, devise de référence)`;
+
+const STRATEGY_PROMPT_COMMO = `Je souhaite initier une stratégie de couverture sur une matière première (pétrole, gaz, métal, agricole). Peux-tu m'aider à définir les paramètres ?`;
 
 function buildAppCommodityContext(
   spotPrices: Record<string, number>,
@@ -56,6 +58,7 @@ export default function HedgeHelper() {
   );
   const { messages, isLoading, sendMessage, clearMessages, settings, setSettings, saveSettingsToStorage } = useHedgeChat({ appCommodityContext });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isCommodities = settings.assetClass === "commodities";
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -75,7 +78,7 @@ export default function HedgeHelper() {
               </div>
               <div>
                 <h1 className="font-semibold text-foreground">Hedge Assistant</h1>
-                <p className="text-xs text-muted-foreground">Assistant hedging matières premières</p>
+                <p className="text-xs text-muted-foreground">Assistant hedging FX et matières premières</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -104,7 +107,7 @@ export default function HedgeHelper() {
                   Bienvenue sur <span className="text-primary">Hedge Assistant</span>
                 </h2>
                 <p className="text-muted-foreground max-w-md mb-8">
-                  Je suis l'assistant CommoHedge, spécialisé dans le hedging des matières premières.
+                  Je suis l'assistant CommoHedge, spécialisé dans le hedging FX et matières premières.
                   Posez-moi vos questions sur les stratégies de couverture, l'analyse des risques, ou les instruments dérivés.
                 </p>
 
@@ -130,6 +133,7 @@ export default function HedgeHelper() {
                     key={index}
                     message={message}
                     displayMode={settings.displayMode}
+                    assetClass={settings.assetClass}
                   />
                 ))}
                 {isLoading && messages[messages.length - 1]?.role === "user" && (
@@ -144,21 +148,27 @@ export default function HedgeHelper() {
             <div className="max-w-3xl mx-auto space-y-3">
               <div className="flex justify-center gap-2 flex-wrap">
                 <Button
-                  onClick={() => sendMessage(STRATEGY_PROMPT)}
+                  onClick={() => sendMessage(isCommodities ? STRATEGY_PROMPT_COMMO : STRATEGY_PROMPT_FX)}
                   disabled={isLoading}
                   className="gap-2 bg-primary hover:bg-primary/90"
                 >
                   <Rocket className="h-4 w-4" />
-                  Initier une stratégie commodities
+                  Initier une stratégie {isCommodities ? "commodities" : "FX"}
                 </Button>
               </div>
-              <ChatInput onSend={sendMessage} isLoading={isLoading} />
+              <ChatInput
+                onSend={sendMessage}
+                isLoading={isLoading}
+                placeholder={isCommodities
+                  ? "Posez votre question sur le hedging des matières premières..."
+                  : "Posez votre question sur le hedging de change..."}
+              />
             </div>
           </div>
         </div>
 
         <div className="hidden lg:block w-80 xl:w-96 border-l border-border">
-          <MarketDataPanel onLiveSpots={handleLiveSpots} />
+          <MarketDataPanel assetClass={settings.assetClass} onLiveSpots={handleLiveSpots} />
         </div>
       </div>
     </Layout>

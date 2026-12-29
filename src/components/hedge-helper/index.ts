@@ -6,4 +6,8 @@ export { MarketDataPanel } from "./MarketDataPanel";
 export { CommoditySpotCard } from "./CommoditySpotCard";
 export { CommodityDataCard } from "./CommodityDataCard";
 export { CommodityDataJSON } from "./CommodityDataJSON";
+export { MarketRateCard } from "./MarketRateCard";
+export { ForwardRatesTable } from "./ForwardRatesTable";
+export { FXDataCard } from "./FXDataCard";
+export { FXDataJSON } from "./FXDataJSON";
 export { HedgeAssistantApiKeysForm } from "./HedgeAssistantApiKeysForm";
