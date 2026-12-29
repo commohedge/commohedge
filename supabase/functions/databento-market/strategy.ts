@@ -319,6 +319,61 @@ export async function fetchLeg(leg: Leg, key: string) {
   return parseJsonLines(text);
 }
 
+/** Read a timeseries response line by line so a large price download is not held twice in memory. */
+export async function streamLeg(leg: Leg, key: string, onRecord: (rec: Record<string, unknown>) => void) {
+  const body = new URLSearchParams({
+    dataset: leg.dataset,
+    symbols: leg.symbols.join(","),
+    schema: leg.schema,
+    stype_in: leg.stypeIn,
+    start: leg.start,
+    end: leg.end,
+    encoding: "json",
+    pretty_px: "true",
+    pretty_ts: "true",
+    map_symbols: "true",
+  });
+  const res = await fetch(`${HIST}/timeseries.get_range`, {
+    method: "POST",
+    headers: { Authorization: authHeader(key), "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(databentoError("timeseries.get_range", res.status, text));
+  }
+  if (!res.body) {
+    for (const rec of parseJsonLines(await res.text())) onRecord(rec);
+    return;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  const take = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    try {
+      onRecord(JSON.parse(trimmed));
+    } catch {
+      // skip a broken line
+    }
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx = buf.indexOf("\n");
+    while (idx >= 0) {
+      take(buf.slice(0, idx));
+      buf = buf.slice(idx + 1);
+      idx = buf.indexOf("\n");
+    }
+  }
+  buf += decoder.decode();
+  take(buf);
+}
+
 async function definitionLegs(product: Product, currency: string, key: string): Promise<Leg[]> {
   const futEnd = await schemaEnd(product.dataset, "definition", key);
   const legs: Leg[] = [{

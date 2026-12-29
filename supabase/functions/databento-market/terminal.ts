@@ -17,12 +17,15 @@ import {
   resolveProduct,
   priceWindow,
   schemaEnd,
+  streamLeg,
   usablePrice,
   type Leg,
   type Outright,
 } from "./strategy.ts";
 
 const SYMBOL_LIMIT = 2000;
+/** One option-price download above this size exceeds the edge function memory and CPU limits. */
+const OPTION_PRICE_FETCH_LIMIT = 40;
 
 function weeks(prefix: string, suffix = "") {
   return [1, 2, 3, 4, 5].map((week) => `${prefix}${week}${suffix}.OPT`);
@@ -211,43 +214,6 @@ function tradeDate(rec: Record<string, unknown>) {
   return recordTime(rec).slice(0, 10);
 }
 
-/** Settlement type 3. Prefer the final print, then the latest message for that contract. */
-function settlementsBySymbol(records: Record<string, unknown>[]) {
-  const map = new Map<string, { price: number; asOf: string; final: boolean; actual: boolean; ts: string }>();
-  for (const rec of records) {
-    if (num(rec.stat_type) !== 3 || num(rec.update_action) === 2) continue;
-    const symbol = String(rec.symbol || "").trim();
-    const price = usablePrice(rec.price);
-    if (!symbol || price == null) continue;
-    const flags = num(rec.stat_flags);
-    const next = {
-      price,
-      asOf: tradeDate(rec),
-      final: (flags & 1) === 1,
-      actual: (flags & 2) === 2,
-      ts: recordTime(rec),
-    };
-    const prev = map.get(symbol);
-    if (!prev || (next.final && !prev.final) || (next.final === prev.final && next.ts >= prev.ts)) map.set(symbol, next);
-  }
-  return map;
-}
-
-/** ICE publishes settlement volatility as stat type 14. CME Globex does not. */
-function venuePriceStatBySymbol(records: Record<string, unknown>[], statType: number) {
-  const map = new Map<string, { value: number; ts: string }>();
-  for (const rec of records) {
-    if (num(rec.stat_type) !== statType || num(rec.update_action) === 2) continue;
-    const symbol = String(rec.symbol || "").trim();
-    const value = usablePrice(rec.price) ?? (statType === 15 ? signedPrice(rec.price) : null);
-    if (!symbol || value == null) continue;
-    const ts = recordTime(rec);
-    const prev = map.get(symbol);
-    if (!prev || ts >= prev.ts) map.set(symbol, { value, ts });
-  }
-  return map;
-}
-
 function signedPrice(value: unknown) {
   const price = num(value);
   if (!Number.isFinite(price) || price === 0 || Math.abs(price) > 1e12) return null;
@@ -261,44 +227,55 @@ function usableQty(value: unknown) {
   return qty;
 }
 
-function latestQtyStat(records: Record<string, unknown>[], statType: number) {
-  const map = new Map<string, { value: number; ts: string }>();
-  for (const rec of records) {
-    if (num(rec.stat_type) !== statType || num(rec.update_action) === 2) continue;
-    const symbol = String(rec.symbol || "").trim();
-    const value = usableQty(rec.quantity);
-    if (!symbol || value == null) continue;
-    const ts = recordTime(rec);
-    const prev = map.get(symbol);
-    if (!prev || ts >= prev.ts) map.set(symbol, { value, ts });
-  }
-  return map;
+type StatPoint = { value: number; ts: string };
+type PriceAcc = {
+  settlements: Map<string, { price: number; asOf: string; final: boolean; actual: boolean; ts: string }>;
+  bars: Map<string, { ts: string; open: number | null; high: number | null; low: number | null; close: number; volume: number | null }>;
+  venueIv: Map<string, StatPoint>;
+  venueDelta: Map<string, StatPoint>;
+  openInterest: Map<string, StatPoint>;
+  clearedVolume: Map<string, StatPoint>;
+  sessionOpen: Map<string, StatPoint>;
+  sessionHigh: Map<string, StatPoint>;
+  sessionLow: Map<string, StatPoint>;
+  officialClose: Map<string, StatPoint>;
+  vwap: Map<string, StatPoint>;
+  netChange: Map<string, StatPoint>;
+};
+
+function createPriceAcc(): PriceAcc {
+  return {
+    settlements: new Map(),
+    bars: new Map(),
+    venueIv: new Map(),
+    venueDelta: new Map(),
+    openInterest: new Map(),
+    clearedVolume: new Map(),
+    sessionOpen: new Map(),
+    sessionHigh: new Map(),
+    sessionLow: new Map(),
+    officialClose: new Map(),
+    vwap: new Map(),
+    netChange: new Map(),
+  };
 }
 
-function latestPriceStat(records: Record<string, unknown>[], statType: number, signed = false) {
-  const map = new Map<string, { value: number; ts: string }>();
-  for (const rec of records) {
-    if (num(rec.stat_type) !== statType || num(rec.update_action) === 2) continue;
-    const symbol = String(rec.symbol || "").trim();
-    const value = signed ? signedPrice(rec.price) : usablePrice(rec.price);
-    if (!symbol || value == null) continue;
-    const ts = recordTime(rec);
-    const prev = map.get(symbol);
-    if (!prev || ts >= prev.ts) map.set(symbol, { value, ts });
-  }
-  return map;
+function keepLatest(map: Map<string, StatPoint>, symbol: string, value: number, ts: string) {
+  const prev = map.get(symbol);
+  if (!prev || ts >= prev.ts) map.set(symbol, { value, ts });
 }
 
-function ohlcvBySymbol(records: Record<string, unknown>[]) {
-  const map = new Map<string, { ts: string; open: number | null; high: number | null; low: number | null; close: number; volume: number | null }>();
-  for (const rec of records) {
-    const symbol = String(rec.symbol || "").trim();
+/** One pass over each statistics or daily-bar record. Settlement type 3 prefers the final print. */
+function ingestPriceRecord(acc: PriceAcc, schema: string, rec: Record<string, unknown>) {
+  const symbol = String(rec.symbol || "").trim();
+  if (!symbol) return;
+  if (schema !== "statistics") {
     const close = usablePrice(rec.close);
-    if (!symbol || close == null) continue;
+    if (close == null) return;
     const ts = String((rec.hd as { ts_event?: string } | undefined)?.ts_event || rec.ts_event || "");
-    const prev = map.get(symbol);
-    if (prev && prev.ts > ts) continue;
-    map.set(symbol, {
+    const prev = acc.bars.get(symbol);
+    if (prev && prev.ts > ts) return;
+    acc.bars.set(symbol, {
       ts,
       open: usablePrice(rec.open),
       high: usablePrice(rec.high),
@@ -306,8 +283,37 @@ function ohlcvBySymbol(records: Record<string, unknown>[]) {
       close,
       volume: usableQty(rec.volume),
     });
+    return;
   }
-  return map;
+  if (num(rec.update_action) === 2) return;
+  const stat = num(rec.stat_type);
+  const ts = recordTime(rec);
+  if (stat === 3) {
+    const price = usablePrice(rec.price);
+    if (price == null) return;
+    const flags = num(rec.stat_flags);
+    const next = { price, asOf: tradeDate(rec), final: (flags & 1) === 1, actual: (flags & 2) === 2, ts };
+    const prev = acc.settlements.get(symbol);
+    if (!prev || (next.final && !prev.final) || (next.final === prev.final && next.ts >= prev.ts)) acc.settlements.set(symbol, next);
+    return;
+  }
+  if (stat === 9 || stat === 6) {
+    const value = usableQty(rec.quantity);
+    if (value == null) return;
+    keepLatest(stat === 9 ? acc.openInterest : acc.clearedVolume, symbol, value, ts);
+    return;
+  }
+  const signed = stat === 12 || stat === 15;
+  const value = signed ? signedPrice(rec.price) : usablePrice(rec.price);
+  if (value == null) return;
+  if (stat === 14) keepLatest(acc.venueIv, symbol, value, ts);
+  else if (stat === 15) keepLatest(acc.venueDelta, symbol, value, ts);
+  else if (stat === 1) keepLatest(acc.sessionOpen, symbol, value, ts);
+  else if (stat === 5) keepLatest(acc.sessionHigh, symbol, value, ts);
+  else if (stat === 4) keepLatest(acc.sessionLow, symbol, value, ts);
+  else if (stat === 11) keepLatest(acc.officialClose, symbol, value, ts);
+  else if (stat === 13) keepLatest(acc.vwap, symbol, value, ts);
+  else if (stat === 12) keepLatest(acc.netChange, symbol, value, ts);
 }
 
 function parentPriceLegs(name: string, dataset: string, parents: string[], start: string, end: string): Leg[] {
@@ -655,58 +661,26 @@ async function legsFor(phase: Phase, body: Record<string, unknown>, key: string)
   };
 }
 
-function pricesFromLegs(
-  symbols: string[],
-  fetched: { leg: Leg; records: Record<string, unknown>[] }[],
-): PriceRow[] {
-  const settlements = new Map<string, { price: number; asOf: string; final: boolean; actual: boolean; ts: string }>();
-  const bars = new Map<string, { ts: string; open: number | null; high: number | null; low: number | null; close: number; volume: number | null }>();
-  const venueIv = new Map<string, { value: number; ts: string }>();
-  const venueDelta = new Map<string, { value: number; ts: string }>();
-  const openInterest = new Map<string, { value: number; ts: string }>();
-  const clearedVolume = new Map<string, { value: number; ts: string }>();
-  const sessionOpen = new Map<string, { value: number; ts: string }>();
-  const sessionHigh = new Map<string, { value: number; ts: string }>();
-  const sessionLow = new Map<string, { value: number; ts: string }>();
-  const officialClose = new Map<string, { value: number; ts: string }>();
-  const vwap = new Map<string, { value: number; ts: string }>();
-  const netChange = new Map<string, { value: number; ts: string }>();
-  for (const item of fetched) {
-    if (item.leg.schema === "statistics") {
-      for (const [symbol, row] of settlementsBySymbol(item.records)) settlements.set(symbol, row);
-      for (const [symbol, row] of venuePriceStatBySymbol(item.records, 14)) venueIv.set(symbol, row);
-      for (const [symbol, row] of venuePriceStatBySymbol(item.records, 15)) venueDelta.set(symbol, row);
-      for (const [symbol, row] of latestQtyStat(item.records, 9)) openInterest.set(symbol, row);
-      for (const [symbol, row] of latestQtyStat(item.records, 6)) clearedVolume.set(symbol, row);
-      for (const [symbol, row] of latestPriceStat(item.records, 1)) sessionOpen.set(symbol, row);
-      for (const [symbol, row] of latestPriceStat(item.records, 5)) sessionHigh.set(symbol, row);
-      for (const [symbol, row] of latestPriceStat(item.records, 4)) sessionLow.set(symbol, row);
-      for (const [symbol, row] of latestPriceStat(item.records, 11)) officialClose.set(symbol, row);
-      for (const [symbol, row] of latestPriceStat(item.records, 13)) vwap.set(symbol, row);
-      for (const [symbol, row] of latestPriceStat(item.records, 12, true)) netChange.set(symbol, row);
-    } else {
-      for (const [symbol, row] of ohlcvBySymbol(item.records)) bars.set(symbol, row);
-    }
-  }
+function pricesFromAcc(symbols: string[], acc: PriceAcc): PriceRow[] {
   const prices: PriceRow[] = [];
   for (const symbol of symbols) {
-    const settled = settlements.get(symbol);
-    const bar = bars.get(symbol);
-    const iv = venueIv.get(symbol)?.value;
-    const delta = venueDelta.get(symbol)?.value;
+    const settled = acc.settlements.get(symbol);
+    const bar = acc.bars.get(symbol);
+    const iv = acc.venueIv.get(symbol)?.value;
+    const delta = acc.venueDelta.get(symbol)?.value;
     const extras = {
       ...(iv != null ? { venueIv: iv } : {}),
       ...(delta != null ? { venueDelta: delta } : {}),
-      ...(sessionOpen.get(symbol)?.value != null ? { open: sessionOpen.get(symbol)!.value } : bar?.open != null ? { open: bar.open } : {}),
-      ...(sessionHigh.get(symbol)?.value != null ? { high: sessionHigh.get(symbol)!.value } : bar?.high != null ? { high: bar.high } : {}),
-      ...(sessionLow.get(symbol)?.value != null ? { low: sessionLow.get(symbol)!.value } : bar?.low != null ? { low: bar.low } : {}),
+      ...(acc.sessionOpen.get(symbol)?.value != null ? { open: acc.sessionOpen.get(symbol)!.value } : bar?.open != null ? { open: bar.open } : {}),
+      ...(acc.sessionHigh.get(symbol)?.value != null ? { high: acc.sessionHigh.get(symbol)!.value } : bar?.high != null ? { high: bar.high } : {}),
+      ...(acc.sessionLow.get(symbol)?.value != null ? { low: acc.sessionLow.get(symbol)!.value } : bar?.low != null ? { low: bar.low } : {}),
       ...(bar?.close != null ? { close: bar.close } : {}),
-      ...(officialClose.get(symbol)?.value != null ? { officialClose: officialClose.get(symbol)!.value } : {}),
-      ...(vwap.get(symbol)?.value != null ? { vwap: vwap.get(symbol)!.value } : {}),
-      ...(netChange.get(symbol)?.value != null ? { netChange: netChange.get(symbol)!.value } : {}),
+      ...(acc.officialClose.get(symbol)?.value != null ? { officialClose: acc.officialClose.get(symbol)!.value } : {}),
+      ...(acc.vwap.get(symbol)?.value != null ? { vwap: acc.vwap.get(symbol)!.value } : {}),
+      ...(acc.netChange.get(symbol)?.value != null ? { netChange: acc.netChange.get(symbol)!.value } : {}),
       ...(bar?.volume != null ? { volume: bar.volume } : {}),
-      ...(openInterest.get(symbol)?.value != null ? { openInterest: openInterest.get(symbol)!.value } : {}),
-      ...(clearedVolume.get(symbol)?.value != null ? { clearedVolume: clearedVolume.get(symbol)!.value } : {}),
+      ...(acc.openInterest.get(symbol)?.value != null ? { openInterest: acc.openInterest.get(symbol)!.value } : {}),
+      ...(acc.clearedVolume.get(symbol)?.value != null ? { clearedVolume: acc.clearedVolume.get(symbol)!.value } : {}),
     };
     if (settled) {
       prices.push({
@@ -732,6 +706,15 @@ export async function handleTerminal(body: Record<string, unknown>, key: string)
 
   const built = await legsFor(phase, body, key);
   if ("error" in built) return { status: built.status, body: { success: false, error: built.error } };
+  if (action === "fetchTerminal" && phase === "option-prices") {
+    const symbols = cleanSymbols(body.symbols);
+    if (symbols.length > OPTION_PRICE_FETCH_LIMIT) {
+      return {
+        status: 400,
+        body: { success: false, error: `Download at most ${OPTION_PRICE_FETCH_LIMIT} option contracts at a time.` },
+      };
+    }
+  }
 
   const { quoted, skipped } = await quoteLegs(built.legs, key, built.skipErrors);
   if (!quoted.length) {
@@ -771,10 +754,12 @@ export async function handleTerminal(body: Record<string, unknown>, key: string)
   }
 
   if (phase === "futures-prices" || phase === "option-prices" || phase === "rate-prices") {
-    const fetched = [];
-    for (const leg of quoted) fetched.push({ leg, records: await fetchLeg(leg, key) });
+    const acc = createPriceAcc();
+    for (const leg of quoted) {
+      await streamLeg(leg, key, (rec) => ingestPriceRecord(acc, leg.schema, rec));
+    }
     const symbols = [...new Set(quoted.flatMap((leg) => leg.symbols))];
-    const prices = pricesFromLegs(symbols, fetched);
+    const prices = pricesFromAcc(symbols, acc);
     if (phase === "rate-prices") {
       const contracts = prices.flatMap((row) => {
         const rate = impliedRate(row.price);

@@ -7,7 +7,7 @@ export type TerminalOptionRow = {
 };
 
 export const MAX_OPTION_CONTRACTS = Number.POSITIVE_INFINITY;
-export const OPTION_PRICE_BATCH = 2000;
+export const OPTION_PRICE_BATCH = 40;
 export const TABLE_ROW_LIMIT = 200;
 
 export type OptionRightFilter = "both" | "C" | "P";

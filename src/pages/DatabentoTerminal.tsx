@@ -107,10 +107,17 @@ async function quoteOptionPrices(appSymbol: string, symbols: string[]) {
   };
 }
 
-async function downloadOptionPrices(appSymbol: string, symbols: string[], acceptedCostUsd: number) {
+async function downloadOptionPrices(
+  appSymbol: string,
+  symbols: string[],
+  acceptedCostUsd: number,
+  onBatch?: (prices: PriceRow[], done: number, total: number) => void,
+) {
   const prices: PriceRow[] = [];
   let quoted = 0;
-  for (const batch of chunkSymbols(symbols)) {
+  const batches = chunkSymbols(symbols);
+  for (let index = 0; index < batches.length; index++) {
+    const batch = batches[index];
     const batchQuote = await quoteDatabentoTerminal("option-prices", { appSymbol, symbols: batch });
     quoted += batchQuote.costUsd;
     if (quoted > acceptedCostUsd + 1e-6) {
@@ -118,6 +125,7 @@ async function downloadOptionPrices(appSymbol: string, symbols: string[], accept
     }
     const result = await fetchDatabentoTerminal<{ prices: PriceRow[]; quotedCostUsd?: number }>("option-prices", { appSymbol, symbols: batch }, acceptedCostUsd);
     prices.push(...result.prices);
+    onBatch?.(result.prices, index + 1, batches.length);
   }
   return { prices, costUsd: quoted };
 }
@@ -401,9 +409,11 @@ export default function DatabentoTerminal() {
         const usable = underlyingsWithOptions(futures, new Set(futurePrices.map((row) => row.symbol)), normalized);
         setDownloadNote(`${normalized.length} live options downloaded on ${usable.length} futures and saved to cache.`);
       } else {
-        const downloaded = await downloadOptionPrices(symbol, missingOptionSymbols.map((row) => row.symbol), quote.costUsd);
+        const downloaded = await downloadOptionPrices(symbol, missingOptionSymbols.map((row) => row.symbol), quote.costUsd, (batchPrices, done, total) => {
+          setOptionPrices((prev) => mergeOptionPrices(prev, batchPrices));
+          setDownloadNote(`Option prices ${done}/${total} batches saved to cache.`);
+        });
         const prices = downloaded.prices;
-        setOptionPrices((prev) => mergeOptionPrices(prev, prices));
         setDownloadNote(`${prices.length} option prices downloaded and saved to cache.`);
         if (rates.length) setCurveReady(true);
       }
@@ -520,10 +530,12 @@ export default function DatabentoTerminal() {
         .filter((row) => !have.has(row.symbol) && !have.has(symbolKey(row.symbol)))
         .map((row) => row.symbol);
       if (missing.length) {
-        const downloaded = await downloadOptionPrices(symbol, missing, remaining);
+        const downloaded = await downloadOptionPrices(symbol, missing, remaining, (batchPrices, done, total) => {
+          snap.optionPrices = mergeOptionPrices(snap.optionPrices, batchPrices);
+          setOptionPrices(snap.optionPrices);
+          setDownloadNote(`Option prices ${done}/${total} batches saved to cache.`);
+        });
         spend(downloaded.costUsd);
-        snap.optionPrices = mergeOptionPrices(snap.optionPrices, downloaded.prices);
-        setOptionPrices(snap.optionPrices);
       }
       setCacheNote(null);
       setDownloadNote("Run all downloaded every remaining step and saved them to cache.");
