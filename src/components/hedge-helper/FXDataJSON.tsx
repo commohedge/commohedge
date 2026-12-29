@@ -31,12 +31,12 @@ export function FXDataJSON({ data }: FXDataJSONProps) {
           {copied ? (
             <>
               <Check className="h-3 w-3 mr-1" />
-              Copié
+              Copied
             </>
           ) : (
             <>
               <Copy className="h-3 w-3 mr-1" />
-              Copier
+              Copy
             </>
           )}
         </Button>

@@ -11,7 +11,7 @@ export function HedgeAssistantApiKeysForm({ provider, onProviderChange }: HedgeA
   return (
     <div className="space-y-4">
       <div className="space-y-3">
-        <Label className="text-sm font-medium">Modèle</Label>
+        <Label className="text-sm font-medium">Model</Label>
         <RadioGroup
           value={provider}
           onValueChange={(value) => onProviderChange(value as ChatProvider)}
@@ -28,7 +28,7 @@ export function HedgeAssistantApiKeysForm({ provider, onProviderChange }: HedgeA
         </RadioGroup>
       </div>
       <p className="text-xs text-muted-foreground">
-        Les clés Gemini et Grok sont lues depuis les secrets Supabase. Le chatbot les appelle côté serveur.
+        Gemini and Grok keys are read from Supabase secrets. The chatbot calls them on the server.
       </p>
     </div>
   );

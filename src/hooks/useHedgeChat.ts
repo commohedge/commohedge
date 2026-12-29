@@ -1,8 +1,19 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Message, ChatSettings, DEFAULT_SETTINGS, AppCommodityContext, DisplayMode } from "@/types/chat";
 import { config } from "@/config/environment";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
+import {
+  conversationTitle,
+  createConversation,
+  deleteConversation as deleteStoredConversation,
+  historyErrorMessage,
+  listConversations,
+  loadConversationMessages,
+  saveConversationMessage,
+  updateConversationAssetClass,
+  type ChatConversation,
+} from "@/services/hedgeChatHistory";
 
 const CHAT_SETTINGS_STORAGE_KEY = "hedge-assistant-chat-settings";
 
@@ -35,9 +46,93 @@ export interface UseHedgeChatOptions {
 export function useHedgeChat(options?: UseHedgeChatOptions) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [settings, setSettings] = useState<ChatSettings>(loadStoredChatSettings);
+  const [settings, setSettingsState] = useState<ChatSettings>(loadStoredChatSettings);
+  const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const appContextRef = useRef<AppCommodityContext | null | undefined>(options?.appCommodityContext);
   appContextRef.current = options?.appCommodityContext;
+  const activeConversationIdRef = useRef<string | null>(null);
+  const viewEpochRef = useRef(0);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const setActiveConversation = (id: string | null) => {
+    activeConversationIdRef.current = id;
+    setActiveConversationId(id);
+  };
+
+  const refreshConversations = useCallback(async () => {
+    const rows = await listConversations();
+    setConversations(rows);
+    return rows;
+  }, []);
+
+  const openConversation = useCallback(async (conversation: ChatConversation, epoch: number) => {
+    const stored = await loadConversationMessages(conversation.id);
+    if (viewEpochRef.current !== epoch) return;
+    setActiveConversation(conversation.id);
+    setMessages(stored);
+    setSettingsState((prev) => (
+      prev.assetClass === conversation.assetClass ? prev : { ...prev, assetClass: conversation.assetClass }
+    ));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadHistory = async () => {
+      const epoch = ++viewEpochRef.current;
+      setHistoryLoading(true);
+      setHistoryError(null);
+      setMessages([]);
+      setActiveConversation(null);
+      try {
+        const rows = await listConversations();
+        if (cancelled || viewEpochRef.current !== epoch) return;
+        setConversations(rows);
+        if (rows[0]) await openConversation(rows[0], epoch);
+      } catch (error) {
+        if (cancelled || viewEpochRef.current !== epoch) return;
+        const message = historyErrorMessage(error as { message?: string; code?: string });
+        setHistoryError(message);
+        setConversations([]);
+      } finally {
+        if (!cancelled && viewEpochRef.current === epoch) setHistoryLoading(false);
+      }
+    };
+
+    void loadHistory();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        viewEpochRef.current += 1;
+        setConversations([]);
+        setMessages([]);
+        setActiveConversation(null);
+        setHistoryError(null);
+        return;
+      }
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        void loadHistory();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      data.subscription.unsubscribe();
+    };
+  }, [openConversation]);
+
+  const setSettings = useCallback((next: ChatSettings) => {
+    setSettingsState(next);
+    const conversationId = activeConversationIdRef.current;
+    if (conversationId && next.assetClass !== settingsRef.current.assetClass) {
+      void updateConversationAssetClass(conversationId, next.assetClass).catch((error) => {
+        console.error("Chat history asset class:", error);
+      });
+    }
+  }, []);
 
   const saveSettingsToStorage = useCallback(() => {
     try {
@@ -50,22 +145,26 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
         provider: settings.provider,
         assetClass: settings.assetClass,
       }));
-      toast.success("Paramètres enregistrés");
+      toast.success("Settings saved");
     } catch {
-      toast.error("Erreur lors de l'enregistrement");
+      toast.error("Could not save settings");
     }
   }, [settings]);
 
   const sendMessage = useCallback(async (input: string) => {
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isLoading || historyLoading) return;
 
+    const epoch = viewEpochRef.current;
     const userMessage: Message = { role: "user", content: input.trim() };
+    const priorMessages = messages;
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
     let assistantContent = "";
+    let conversationId = activeConversationIdRef.current;
 
     const updateAssistant = (chunk: string) => {
+      if (viewEpochRef.current !== epoch) return;
       assistantContent += chunk;
       setMessages((prev) => {
         const last = prev[prev.length - 1];
@@ -81,7 +180,24 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error("Connectez-vous pour utiliser Hedge Assistant.");
+      if (!accessToken) throw new Error("Sign in to use Hedge Assistant.");
+
+      try {
+        if (!conversationId) {
+          const created = await createConversation(conversationTitle(userMessage.content), settings.assetClass);
+          if (viewEpochRef.current !== epoch) return;
+          conversationId = created.id;
+          setActiveConversation(created.id);
+          setConversations((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+          setHistoryError(null);
+        }
+        await saveConversationMessage(conversationId, userMessage);
+      } catch (historyError) {
+        conversationId = activeConversationIdRef.current;
+        const message = historyErrorMessage(historyError as { message?: string; code?: string });
+        setHistoryError(message);
+        toast.error(message);
+      }
 
       const response = await fetch(CHAT_URL, {
         method: "POST",
@@ -91,7 +207,7 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
           apikey: SUPABASE_CHAT_KEY,
         },
         body: JSON.stringify({
-          messages: [...messages, userMessage],
+          messages: [...priorMessages, userMessage],
           settings,
           appCommodityContext: appContextRef.current ?? undefined
         }),
@@ -99,11 +215,11 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `Erreur ${response.status}`);
+        throw new Error(errorData.error || `Error ${response.status}`);
       }
 
       if (!response.body) {
-        throw new Error("Pas de réponse du serveur");
+        throw new Error("No response from the server");
       }
 
       const reader = response.body.getReader();
@@ -154,23 +270,96 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
           break;
         }
       }
+
+      if (assistantContent && conversationId && viewEpochRef.current === epoch) {
+        await saveConversationMessage(conversationId, { role: "assistant", content: assistantContent });
+        await refreshConversations();
+      }
     } catch (error) {
       console.error("Chat error:", error);
-      const message = error instanceof Error ? error.message : "Une erreur est survenue";
+      const message = error instanceof Error ? error.message : "Something went wrong";
       toast.error(message);
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        const withoutEmptyAssistant = last?.role === "assistant" && !last.content ? prev.slice(0, -1) : prev;
-        return [...withoutEmptyAssistant, { role: "assistant", content: message }];
-      });
+      if (viewEpochRef.current === epoch) {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          const withoutEmptyAssistant = last?.role === "assistant" && !last.content ? prev.slice(0, -1) : prev;
+          return [...withoutEmptyAssistant, { role: "assistant", content: message }];
+        });
+      }
+      if (conversationId) {
+        try {
+          await refreshConversations();
+        } catch {
+          // The visible error already covers the failed turn.
+        }
+      }
     } finally {
-      setIsLoading(false);
+      if (viewEpochRef.current === epoch) setIsLoading(false);
     }
-  }, [messages, isLoading, settings]);
+  }, [messages, isLoading, historyLoading, settings, refreshConversations]);
+
+  const startNewConversation = useCallback(() => {
+    if (isLoading) return;
+    viewEpochRef.current += 1;
+    setActiveConversation(null);
+    setMessages([]);
+  }, [isLoading]);
+
+  const selectConversation = useCallback(async (conversationId: string) => {
+    if (isLoading || conversationId === activeConversationIdRef.current) return;
+    const conversation = conversations.find((item) => item.id === conversationId);
+    if (!conversation) return;
+    const epoch = ++viewEpochRef.current;
+    setHistoryLoading(true);
+    try {
+      await openConversation(conversation, epoch);
+      setHistoryError(null);
+    } catch (error) {
+      const message = historyErrorMessage(error as { message?: string; code?: string });
+      setHistoryError(message);
+      toast.error(message);
+    } finally {
+      if (viewEpochRef.current === epoch) setHistoryLoading(false);
+    }
+  }, [conversations, isLoading, openConversation]);
+
+  const deleteConversation = useCallback(async (conversationId: string) => {
+    if (isLoading) return;
+    try {
+      await deleteStoredConversation(conversationId);
+      const remaining = conversations.filter((item) => item.id !== conversationId);
+      setConversations(remaining);
+      if (activeConversationIdRef.current === conversationId) {
+        const epoch = ++viewEpochRef.current;
+        setActiveConversation(null);
+        setMessages([]);
+        if (remaining[0]) await openConversation(remaining[0], epoch);
+      }
+      toast.success("Chat deleted");
+    } catch (error) {
+      const message = historyErrorMessage(error as { message?: string; code?: string });
+      toast.error(message);
+    }
+  }, [conversations, isLoading, openConversation]);
 
   const clearMessages = useCallback(() => {
-    setMessages([]);
-  }, []);
+    startNewConversation();
+  }, [startNewConversation]);
 
-  return { messages, isLoading, sendMessage, clearMessages, settings, setSettings, saveSettingsToStorage };
+  return {
+    messages,
+    isLoading,
+    sendMessage,
+    clearMessages,
+    settings,
+    setSettings,
+    saveSettingsToStorage,
+    conversations,
+    activeConversationId,
+    historyLoading,
+    historyError,
+    startNewConversation,
+    selectConversation,
+    deleteConversation,
+  };
 }

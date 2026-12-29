@@ -35,97 +35,97 @@ interface AppCommodityContext {
 }
 
 const RESPONSE_STYLE_INSTRUCTIONS = {
-  concise: `## Style de Réponse: CONCIS
-- Réponds de manière brève et directe (2-3 phrases max par point)
-- Évite les détails superflus et les longues explications
-- Va droit au but avec des recommandations claires
-- Utilise des listes à puces courtes`,
-  detailed: `## Style de Réponse: DÉTAILLÉ
-- Fournis des explications complètes avec contexte
-- Inclus des exemples concrets et des calculs
-- Explique le raisonnement derrière chaque recommandation
-- Compare les alternatives quand c'est pertinent`,
-  technical: `## Style de Réponse: TECHNIQUE
-- Utilise le jargon financier professionnel (Greeks, basis points, etc.)
-- Inclus des formules et des calculs précis
-- Référence les normes (ISDA, IFRS 9, etc.)
-- Suppose que l'utilisateur a une expertise avancée`,
+  concise: `## Response style: CONCISE
+- Answer briefly and directly (2-3 sentences max per point)
+- Avoid superfluous detail and long explanations
+- Give clear recommendations
+- Use short bullet lists`,
+  detailed: `## Response style: DETAILED
+- Give complete explanations with context
+- Include concrete examples and calculations
+- Explain the reasoning behind each recommendation
+- Compare alternatives when relevant`,
+  technical: `## Response style: TECHNICAL
+- Use professional financial language (Greeks, basis points, etc.)
+- Include precise formulas and calculations
+- Refer to standards (ISDA, IFRS 9, etc.)
+- Assume the user has advanced expertise`,
 };
 
 const FUNCTION_CALL_INSTRUCTIONS = `
-## Capacités de Calcul
-Tu peux effectuer des calculs et analyses:
-- Pricing de forwards, futures et options (Black-76)
-- Calcul des Greeks (Delta, Gamma, Vega, Theta)
-- Valorisation de positions de hedging commodities
-- Analyse de scénarios et stress tests
-- Calcul de VaR et sensibilités`;
+## Calculation capabilities
+You can run calculations and analysis:
+- Pricing of forwards, futures, and options (Black-76)
+- Greeks (Delta, Gamma, Vega, Theta)
+- Valuation of commodity hedging positions
+- Scenario analysis and stress tests
+- VaR and sensitivities`;
 
 function getTodayDate(): string {
   return new Date().toISOString().split("T")[0];
 }
 
-const FOREX_SYSTEM_PROMPT = `Tu es le Hedge Assistant de la plateforme CommoHedge, expert en hedging de change et matières premières. Tu aides les utilisateurs à comprendre et gérer leurs risques de change (FOREX) et leurs risques prix. Stratégies: forwards, options, swaps. Analyse des risques et réglementation IFRS 9. Ne te présente pas longuement en début de réponse.`;
+const FOREX_SYSTEM_PROMPT = `You are the Hedge Assistant on the CommoHedge platform, an expert in FX and commodity hedging. You help users understand and manage FX risk and price risk. Strategies: forwards, options, swaps. Risk analysis and IFRS 9. Do not introduce yourself at length at the start of a reply.`;
 
 const FX_EXTRACTION_INSTRUCTIONS = `
-## MODE EXTRACTION DE DONNÉES FX
-**DATE DU JOUR: ${getTodayDate()}** - Utilise cette date pour calculer le time to maturity.
-IMPORTANT: Quand l'utilisateur exprime une demande de couverture de change (hedging), tu dois:
-1. ANALYSER son message et extraire les informations suivantes:
-### Champs OBLIGATOIRES:
-- amount (number): montant numérique sans devise (ex: 1000000 pour "1M")
-- currency (string): devise du flux (USD, EUR, GBP, CHF, JPY, CAD, AUD, etc.)
-- direction (string): "receive" (je reçois) ou "pay" (je paie)
-- maturity (number): TOUJOURS en format ANNUALISÉ décimal (ex: 0.5 pour 6 mois, 0.25 pour 3 mois)
-- baseCurrency (string): devise de référence du client (EUR, USD, etc.)
-### Champs OPTIONNELS:
-- currentRate (number|null): taux de change currency/baseCurrency - TU DOIS LE CHERCHER via les données de marché
-- Barriere (number|null): niveau de protection souhaité
-- hedgeDirection (string|null): "upside" (hausse) ou "downside" (baisse)
-2. RÈGLES DE CONVERSION: Montants "1M"→1000000, "500K"→500000. Devises: dollar→USD, euro→EUR, etc.
-3. SI UN CHAMP OBLIGATOIRE MANQUE: Tu DOIS demander à l'utilisateur (question avec "?").
-4. POUR currentRate: Utilise les données de marché fournies.
-5. QUAND TOUTES LES DONNÉES SONT COMPLÈTES: Génère à la fin FX_DATA:{"amount":...,"currency":...,"direction":...,"maturity":...,"baseCurrency":...,"currentRate":...,"Barriere":null,"hedgeDirection":...}
+## FX DATA EXTRACTION
+**TODAY'S DATE: ${getTodayDate()}** - Use this date to calculate time to maturity.
+IMPORTANT: When the user asks to hedge an FX exposure, you must:
+1. ANALYZE the message and extract:
+### REQUIRED fields:
+- amount (number): numeric amount without currency (e.g. 1000000 for "1M")
+- currency (string): cash-flow currency (USD, EUR, GBP, CHF, JPY, CAD, AUD, etc.)
+- direction (string): "receive" or "pay"
+- maturity (number): ALWAYS annualized decimal (e.g. 0.5 for 6 months, 0.25 for 3 months)
+- baseCurrency (string): client reference currency (EUR, USD, etc.)
+### OPTIONAL fields:
+- currentRate (number|null): currency/baseCurrency rate - YOU MUST look it up in the market data
+- Barriere (number|null): requested protection level
+- hedgeDirection (string|null): "upside" or "downside"
+2. CONVERSION RULES: "1M"→1000000, "500K"→500000. Currencies: dollar→USD, euro→EUR, etc.
+3. IF A REQUIRED FIELD IS MISSING: you MUST ask the user (a question with "?").
+4. FOR currentRate: use the supplied market data.
+5. WHEN ALL DATA IS COMPLETE: append FX_DATA:{"amount":...,"currency":...,"direction":...,"maturity":...,"baseCurrency":...,"currentRate":...,"Barriere":null,"hedgeDirection":...}
 `;
 
-const COMMODITIES_SYSTEM_PROMPT = `Tu es le Hedge Assistant de la plateforme CommoHedge, expert en hedging des matières premières et du change. Tu aides les utilisateurs à comprendre et gérer leurs risques prix sur le pétrole, le gaz, les métaux, l'agricole, le fret et le bunker. Stratégies: forwards, futures, swaps, options. Analyse: exposition prix, risque de base, roll yield. Marchés: LME, NYMEX/ICE, CBOT/CME. Ne te présente pas longuement en début de réponse.`;
+const COMMODITIES_SYSTEM_PROMPT = `You are the Hedge Assistant on the CommoHedge platform, an expert in commodity and FX hedging. You help users understand and manage price risk on oil, gas, metals, agriculture, freight, and bunker. Strategies: forwards, futures, swaps, options. Analysis: price exposure, basis risk, roll yield. Markets: LME, NYMEX/ICE, CBOT/CME. Do not introduce yourself at length at the start of a reply.`;
 
 const COMMODITIES_EXTRACTION_INSTRUCTIONS = `
-## MODE EXTRACTION DE DONNÉES COMMODITIES
-**DATE DU JOUR: ${getTodayDate()}** - Utilise cette date pour le time to maturity.
-IMPORTANT: Quand l'utilisateur exprime une demande de couverture matière première, tu dois:
-1. ANALYSER son message et extraire:
-### Champs OBLIGATOIRES:
-- commodity (string): matière première ou symbole (WTI, BRENT, CL1!, GOLD, GC1!, NG, TTF, etc.)
-- quantity (number): quantité numérique sans unité (ex: 10000)
-- unit (string|null): unité (barils, tonnes, MMBtu, oz, etc.)
-- exposure (string): "buy" si l'utilisateur doit acheter / est consommateur, "sell" s'il doit vendre / est producteur
-- maturity (number): TOUJOURS en format ANNUALISÉ décimal (ex: 0.5 pour 6 mois, 0.25 pour 3 mois)
-### Champs OPTIONNELS:
-- currentPrice (number|null): prix spot de la matière première, à prendre dans les données fournies
-- barrier (number|null): niveau de protection souhaité
-- hedgeDirection (string|null): "upside" (protection contre une hausse) ou "downside" (protection contre une baisse)
-2. RÈGLES DE CONVERSION: Montants "10k"→10000, "1M"→1000000.
-3. SI UN CHAMP OBLIGATOIRE MANQUE: Tu DOIS demander à l'utilisateur (question avec "?").
-4. POUR currentPrice: Utilise uniquement les prix commodities fournis.
-5. QUAND TOUTES LES DONNÉES SONT COMPLÈTES: Génère à la fin COMMO_DATA:{"commodity":...,"quantity":...,"unit":...,"exposure":...,"maturity":...,"currentPrice":...,"barrier":null,"hedgeDirection":...}
+## COMMODITY DATA EXTRACTION
+**TODAY'S DATE: ${getTodayDate()}** - Use this date for time to maturity.
+IMPORTANT: When the user asks to hedge a commodity exposure, you must:
+1. ANALYZE the message and extract:
+### REQUIRED fields:
+- commodity (string): commodity or symbol (WTI, BRENT, CL1!, GOLD, GC1!, NG, TTF, etc.)
+- quantity (number): numeric quantity without unit (e.g. 10000)
+- unit (string|null): unit (barrels, tonnes, MMBtu, oz, etc.)
+- exposure (string): "buy" if the user must buy / is a consumer, "sell" if they must sell / are a producer
+- maturity (number): ALWAYS annualized decimal (e.g. 0.5 for 6 months, 0.25 for 3 months)
+### OPTIONAL fields:
+- currentPrice (number|null): commodity spot price, taken from the supplied data
+- barrier (number|null): requested protection level
+- hedgeDirection (string|null): "upside" (protect against a rise) or "downside" (protect against a fall)
+2. CONVERSION RULES: "10k"→10000, "1M"→1000000.
+3. IF A REQUIRED FIELD IS MISSING: you MUST ask the user (a question with "?").
+4. FOR currentPrice: use only the supplied commodity prices.
+5. WHEN ALL DATA IS COMPLETE: append COMMO_DATA:{"commodity":...,"quantity":...,"unit":...,"exposure":...,"maturity":...,"currentPrice":...,"barrier":null,"hedgeDirection":...}
 `;
 
 function buildAppCommodityContextSection(ctx: AppCommodityContext | null | undefined): string {
-  const parts: string[] = ["\n## Données matières premières"];
-  if (ctx?.lastUpdated) parts.push(`Dernière mise à jour: ${ctx.lastUpdated}`);
-  parts.push(`**DATE DU JOUR: ${getTodayDate()}**`);
+  const parts: string[] = ["\n## Commodity data"];
+  if (ctx?.lastUpdated) parts.push(`Last updated: ${ctx.lastUpdated}`);
+  parts.push(`**TODAY'S DATE: ${getTodayDate()}**`);
   if (ctx?.spotPrices && Object.keys(ctx.spotPrices).length > 0) {
-    parts.push("Prix spot:", Object.entries(ctx.spotPrices).map(([k, v]) => `${k}: ${v}`).join(", "));
+    parts.push("Spot prices:", Object.entries(ctx.spotPrices).map(([k, v]) => `${k}: ${v}`).join(", "));
   }
   if (ctx?.volatilities && Object.keys(ctx.volatilities).length > 0) {
-    parts.push("Volatilités:", Object.entries(ctx.volatilities).map(([k, v]) => `${k}: ${v}`).join(", "));
+    parts.push("Volatilities:", Object.entries(ctx.volatilities).map(([k, v]) => `${k}: ${v}`).join(", "));
   }
   if (ctx?.exposuresSummary?.length) {
-    parts.push("Expositions:", ctx.exposuresSummary.map((e) => `${e.commodity} ${e.quantity} ${e.type} valeur ${e.value}${e.maturity ? ` échéance ${e.maturity}` : ""}`).join("; "));
+    parts.push("Exposures:", ctx.exposuresSummary.map((e) => `${e.commodity} ${e.quantity} ${e.type} value ${e.value}${e.maturity ? ` maturity ${e.maturity}` : ""}`).join("; "));
   }
   if (parts.length <= 2) return "";
-  parts.push("IMPORTANT: Utilise UNIQUEMENT ces données pour les prix commodities.");
+  parts.push("IMPORTANT: Use ONLY this data for commodity prices.");
   return parts.join("\n");
 }
 
@@ -169,24 +169,24 @@ function buildMarketDataContext(marketData: MarketData): string {
     }
   }
   return `
-## DONNÉES DE MARCHÉ FX EN TEMPS RÉEL
-Dernière mise à jour: ${marketData.timestamp}
-**DATE DU JOUR: ${getTodayDate()}**
-### Taux Spot Principaux:
+## LIVE FX MARKET DATA
+Last updated: ${marketData.timestamp}
+**TODAY'S DATE: ${getTodayDate()}**
+### Main spot rates:
 ${pairsInfo}
-### Taux disponibles:
+### Available rates:
 ${crossRates.slice(0, 50).join("\n")}
-IMPORTANT: Utilise UNIQUEMENT ces données pour les taux. Pour currency/baseCurrency: divise taux baseCurrency par taux currency.`;
+IMPORTANT: Use ONLY this data for rates. For currency/baseCurrency: divide the baseCurrency rate by the currency rate.`;
 }
 
 function buildSystemPrompt(settings: ChatSettings, marketDataContext: string | null): string {
   const isForex = settings.assetClass === "forex";
-  let prompt = `${isForex ? FOREX_SYSTEM_PROMPT : COMMODITIES_SYSTEM_PROMPT}\n${RESPONSE_STYLE_INSTRUCTIONS[settings.responseStyle]}`;
+  let prompt = `Reply in English only, even if the user writes in another language.\n${isForex ? FOREX_SYSTEM_PROMPT : COMMODITIES_SYSTEM_PROMPT}\n${RESPONSE_STYLE_INSTRUCTIONS[settings.responseStyle]}`;
   prompt += isForex ? FX_EXTRACTION_INSTRUCTIONS : COMMODITIES_EXTRACTION_INSTRUCTIONS;
   if (settings.enableMarketData && marketDataContext) prompt += marketDataContext;
   if (settings.enableFunctionCalls) prompt += FUNCTION_CALL_INSTRUCTIONS;
-  if (settings.customInstructions?.trim()) prompt += `\n## Instructions Personnalisées\n${settings.customInstructions.trim()}`;
-  prompt += `\n## Limites\n- Tu ne peux pas exécuter de trades. Utilise UNIQUEMENT les données fournies pour les taux et les prix.`;
+  if (settings.customInstructions?.trim()) prompt += `\n## Custom instructions\n${settings.customInstructions.trim()}`;
+  prompt += `\n## Limits\n- You cannot execute trades. Use ONLY the supplied data for rates and prices.`;
   return prompt;
 }
 
@@ -251,13 +251,13 @@ async function requireUserId(req: Request): Promise<string> {
   const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  if (!jwt || !supabaseUrl || !anonKey) throw new Error("Connectez-vous pour utiliser Hedge Assistant.");
+  if (!jwt || !supabaseUrl || !anonKey) throw new Error("Sign in to use Hedge Assistant.");
 
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${jwt}` } },
   });
   const { data, error } = await userClient.auth.getUser(jwt);
-  if (error || !data.user) throw new Error("Connectez-vous pour utiliser Hedge Assistant.");
+  if (error || !data.user) throw new Error("Sign in to use Hedge Assistant.");
   return data.user.id;
 }
 
@@ -301,7 +301,7 @@ Deno.serve(async (req) => {
     if (chatSettings.provider === "grok") {
       if (!storedKeys.grok) {
         return new Response(
-          JSON.stringify({ error: "Clé API Grok absente. Ajoutez le secret grok_api_key dans Supabase." }),
+          JSON.stringify({ error: "Grok API key missing. Add the grok_api_key secret in Supabase." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -318,7 +318,7 @@ Deno.serve(async (req) => {
         const errorText = await response.text();
         console.error("Grok API error:", response.status, errorText);
         return new Response(
-          JSON.stringify({ error: "Erreur API Grok. Vérifiez votre clé API." }),
+          JSON.stringify({ error: "Grok API error. Check your API key." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
 
     if (!storedKeys.gemini) {
       return new Response(
-        JSON.stringify({ error: "Clé API Gemini absente. Ajoutez le secret gemini_api_key dans Supabase." }),
+        JSON.stringify({ error: "Gemini API key missing. Add the gemini_api_key secret in Supabase." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -355,7 +355,7 @@ Deno.serve(async (req) => {
       }
     );
     let res: Response | null = null;
-    let lastError = "Erreur API Gemini.";
+    let lastError = "Gemini API error.";
     for (const model of GEMINI_MODELS) {
       try {
         const attempt = await callGemini(model);
@@ -367,12 +367,12 @@ Deno.serve(async (req) => {
         console.error("Gemini API error:", model, attempt.status, errText);
         try {
           const parsed = JSON.parse(errText);
-          if (parsed?.error?.message) lastError = `Erreur API Gemini: ${parsed.error.message}`;
+          if (parsed?.error?.message) lastError = `Gemini API error: ${parsed.error.message}`;
         } catch (_) {}
         if (attempt.status !== 503 && attempt.status !== 429) break;
       } catch (error) {
         console.error("Gemini API error:", model, error);
-        lastError = "Gemini n'a pas répondu à temps. Réessayez.";
+        lastError = "Gemini did not respond in time. Try again.";
       }
     }
     if (!res) {
@@ -382,7 +382,7 @@ Deno.serve(async (req) => {
       );
     }
     if (!res.body) {
-      return new Response(JSON.stringify({ error: "Pas de réponse du modèle." }), {
+      return new Response(JSON.stringify({ error: "No response from the model." }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -393,11 +393,11 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     console.error("Chat error:", error);
-    const rawMessage = error instanceof Error ? error.message : "Erreur inconnue";
+    const rawMessage = error instanceof Error ? error.message : "Unknown error";
     const message = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
-      ? "Gemini n'a pas répondu à temps. Réessayez."
+      ? "Gemini did not respond in time. Try again."
       : rawMessage;
-    const status = message.includes("Connectez-vous") ? 401 : 500;
+    const status = message.includes("Sign in") ? 401 : 500;
     return new Response(JSON.stringify({ error: message }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 });

@@ -90,7 +90,7 @@ const marketDataItems: MarketDataNavItem[] = [
     title: "Hedge Assistant",
     url: "/hedge-helper",
     icon: MessageSquare,
-    description: "Assistant hedging matières premières"
+    description: "FX and commodity hedging assistant"
   },
   {
     title: "Data Terminal",

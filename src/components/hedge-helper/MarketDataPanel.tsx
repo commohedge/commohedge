@@ -57,11 +57,11 @@ export function MarketDataPanel({ assetClass = "forex", onLiveSpots }: MarketDat
       setLiveByCategory(byCategory);
       setLiveLastUpdated(new Date());
       const total = results.flat().filter((c) => c?.symbol && c.price > 0).length;
-      if (total === 0) setLiveError("Aucune donnée reçue");
+      if (total === 0) setLiveError("No data received");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Erreur chargement";
+      const msg = e instanceof Error ? e.message : "Could not load market data";
       setLiveError(msg);
-      toast.error("Données Commodity Market indisponibles");
+      toast.error("Commodity market data unavailable");
     } finally {
       setIsLoadingLive(false);
     }
@@ -223,13 +223,13 @@ export function MarketDataPanel({ assetClass = "forex", onLiveSpots }: MarketDat
           <>
             {hasLiveData && (
               <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground sr-only">Recherche</label>
+                <label className="text-xs font-medium text-muted-foreground sr-only">Search</label>
                 <Popover open={showSuggestions && !!searchQuery.trim()} onOpenChange={setShowSuggestions}>
                   <PopoverTrigger asChild>
                     <div className="relative">
                       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        placeholder="Symbole ou nom..."
+                        placeholder="Symbol or name..."
                         value={searchQuery}
                         onChange={(e) => {
                           setSearchQuery(e.target.value);
@@ -260,14 +260,14 @@ export function MarketDataPanel({ assetClass = "forex", onLiveSpots }: MarketDat
                         </ul>
                       </ScrollArea>
                     ) : (
-                      <div className="p-3 text-sm text-muted-foreground">Aucun résultat</div>
+                      <div className="p-3 text-sm text-muted-foreground">No results</div>
                     )}
                   </PopoverContent>
                 </Popover>
               </div>
             )}
             {!hasLiveData ? (
-              <p className="text-sm text-muted-foreground">Aucune donnée reçue. Cliquez sur Rafraîchir pour charger les prix.</p>
+              <p className="text-sm text-muted-foreground">No data received. Refresh to load prices.</p>
             ) : (
               <div className="space-y-4">
                 {COMMODITY_API_CATEGORIES.map((cat) => {
@@ -292,7 +292,7 @@ export function MarketDataPanel({ assetClass = "forex", onLiveSpots }: MarketDat
                   );
                 })}
                 {hasLiveData && COMMODITY_API_CATEGORIES.every((cat) => (filteredByCategory[cat] ?? []).length === 0) && (
-                  <p className="text-sm text-muted-foreground">Aucun résultat pour &quot;{searchQuery}&quot;</p>
+                  <p className="text-sm text-muted-foreground">No results for &quot;{searchQuery}&quot;</p>
                 )}
               </div>
             )}

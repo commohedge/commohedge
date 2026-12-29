@@ -11,3 +11,6 @@ export { ForwardRatesTable } from "./ForwardRatesTable";
 export { FXDataCard } from "./FXDataCard";
 export { FXDataJSON } from "./FXDataJSON";
 export { HedgeAssistantApiKeysForm } from "./HedgeAssistantApiKeysForm";
+export { ChatHistoryPanel } from "./ChatHistoryPanel";
+export { ChatHistoryDrawer } from "./ChatHistoryDrawer";
+export { ChatMarketDialog } from "./ChatMarketDialog";

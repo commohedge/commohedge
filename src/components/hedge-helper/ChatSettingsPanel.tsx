@@ -23,19 +23,19 @@ interface ChatSettingsPanelProps {
 }
 
 const RESPONSE_STYLES: { value: ResponseStyle; label: string; description: string }[] = [
-  { value: "concise", label: "Concis", description: "Réponses brèves et directes" },
-  { value: "detailed", label: "Détaillé", description: "Explications complètes" },
-  { value: "technical", label: "Technique", description: "Jargon financier avancé" },
+  { value: "concise", label: "Concise", description: "Short, direct answers" },
+  { value: "detailed", label: "Detailed", description: "Full explanations" },
+  { value: "technical", label: "Technical", description: "Advanced financial language" },
 ];
 
 const DISPLAY_MODES: { value: DisplayMode; label: string; description: string; icon: typeof LayoutGrid }[] = [
-  { value: "card", label: "Carte visuelle", description: "Affichage graphique structuré", icon: LayoutGrid },
-  { value: "json", label: "JSON", description: "Format brut pour développeurs", icon: Code },
+  { value: "card", label: "Card", description: "Structured visual layout", icon: LayoutGrid },
+  { value: "json", label: "JSON", description: "Raw format for developers", icon: Code },
 ];
 
 const ASSET_CLASSES: { value: AssetClass; label: string; description: string; icon: typeof TrendingUp }[] = [
-  { value: "forex", label: "Forex", description: "Devises et change", icon: TrendingUp },
-  { value: "commodities", label: "Commodities", description: "Matières premières", icon: Wheat },
+  { value: "forex", label: "Forex", description: "Currencies and FX", icon: TrendingUp },
+  { value: "commodities", label: "Commodities", description: "Commodity markets", icon: Wheat },
 ];
 
 export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSettingsPanelProps) {
@@ -46,24 +46,24 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Settings className="h-4 w-4" />
-          Configuration
+        <Button variant="outline" size="sm" className="hedge-settings-trigger gap-2" aria-label="Settings">
+          <Settings className="h-4 w-4" aria-hidden="true" />
+          <span className="hedge-action-label">Settings</span>
         </Button>
       </SheetTrigger>
-      <SheetContent className="w-[400px] sm:w-[540px] overflow-y-auto">
+      <SheetContent className="w-full max-w-none overflow-y-auto sm:w-[540px] sm:max-w-none">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-primary" />
-            Configuration de l'Assistant
+            Assistant settings
           </SheetTitle>
           <SheetDescription>
-            Personnalisez le comportement de Hedge Assistant. Choisissez Gemini ou Grok. Les clés API sont lues depuis les secrets Supabase.
+            Customize Hedge Assistant. Choose Gemini or Grok. API keys are read from Supabase secrets.
           </SheetDescription>
           {onSave && (
             <Button onClick={onSave} className="mt-2 gap-2" size="sm">
               <Save className="h-4 w-4" />
-              Enregistrer
+              Save
             </Button>
           )}
         </SheetHeader>
@@ -82,7 +82,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
 
           <TabsContent value="assistant" className="space-y-6 mt-6">
           <div className="space-y-3">
-            <Label className="text-sm font-medium">Classe d'actifs</Label>
+            <Label className="text-sm font-medium">Asset class</Label>
             <RadioGroup
               value={settings.assetClass}
               onValueChange={(value) => updateSetting("assetClass", value as AssetClass)}
@@ -111,7 +111,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-primary" />
-              <Label className="text-sm font-medium">Style de réponse</Label>
+              <Label className="text-sm font-medium">Response style</Label>
             </div>
             <RadioGroup
               value={settings.responseStyle}
@@ -136,7 +136,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
           </div>
 
           <div className="space-y-4">
-            <Label className="text-sm font-medium">Fonctionnalités</Label>
+            <Label className="text-sm font-medium">Features</Label>
 
             <div className="flex items-center justify-between rounded-lg border border-border p-4">
               <div className="flex items-center gap-3">
@@ -145,10 +145,10 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
                 </div>
                 <div>
                   <Label htmlFor="market-data" className="font-medium cursor-pointer">
-                    Accès Market Data
+                    Market data access
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Utiliser les taux FX et les prix commodities
+                    Use FX rates and commodity prices
                   </p>
                 </div>
               </div>
@@ -166,10 +166,10 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
                 </div>
                 <div>
                   <Label htmlFor="function-calls" className="font-medium cursor-pointer">
-                    Appels de fonctions
+                    Function calls
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Calculer des prix, analyser des positions
+                    Price instruments and analyze positions
                   </p>
                 </div>
               </div>
@@ -184,7 +184,7 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-primary" />
-              <Label className="text-sm font-medium">Affichage des données extraites</Label>
+              <Label className="text-sm font-medium">Extracted data display</Label>
             </div>
             <RadioGroup
               value={settings.displayMode}
@@ -211,17 +211,17 @@ export function ChatSettingsPanel({ settings, onSettingsChange, onSave }: ChatSe
 
           <div className="space-y-3">
             <Label htmlFor="custom-instructions" className="text-sm font-medium">
-              Instructions personnalisées
+              Custom instructions
             </Label>
             <Textarea
               id="custom-instructions"
-              placeholder="Ex: Réponds toujours en anglais, utilise des exemples concrets..."
+              placeholder="Example: Always answer in English and use concrete examples..."
               value={settings.customInstructions}
               onChange={(e) => updateSetting("customInstructions", e.target.value)}
               className="min-h-[100px] resize-none"
             />
             <p className="text-xs text-muted-foreground">
-              Ces instructions seront ajoutées au prompt système de l'assistant
+              These instructions are added to the assistant system prompt
             </p>
           </div>
           </TabsContent>

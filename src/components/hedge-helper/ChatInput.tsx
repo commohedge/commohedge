@@ -9,7 +9,7 @@ interface ChatInputProps {
   placeholder?: string;
 }
 
-export function ChatInput({ onSend, isLoading, placeholder = "Posez votre question sur le hedging des matières premières..." }: ChatInputProps) {
+export function ChatInput({ onSend, isLoading, placeholder = "Ask about commodity hedging..." }: ChatInputProps) {
   const [input, setInput] = useState("");
 
   const handleSubmit = (e: FormEvent) => {
@@ -23,31 +23,38 @@ export function ChatInput({ onSend, isLoading, placeholder = "Posez votre questi
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit(e);
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+      e.currentTarget.form?.requestSubmit();
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-3">
+    <form onSubmit={handleSubmit} className="flex items-end gap-2 sm:gap-3">
+      <label htmlFor="hedge-chat-input" className="sr-only">Message</label>
       <Textarea
+        id="hedge-chat-input"
+        name="message"
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={isLoading}
-        className="min-h-[52px] max-h-[200px] resize-none bg-secondary border-border focus:ring-primary"
+        enterKeyHint="send"
+        autoComplete="off"
+        className="min-h-[48px] max-h-[160px] resize-none bg-secondary border-border text-base focus:ring-primary sm:min-h-[52px] sm:text-sm"
         rows={1}
       />
       <Button
         type="submit"
         disabled={!input.trim() || isLoading}
         size="icon"
-        className="h-[52px] w-[52px] shrink-0 bg-primary hover:bg-primary/90"
+        aria-label="Send"
+        className="h-12 w-12 shrink-0 bg-primary hover:bg-primary/90 sm:h-[52px] sm:w-[52px]"
       >
         {isLoading ? (
-          <Loader2 className="h-5 w-5 animate-spin" />
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
         ) : (
-          <Send className="h-5 w-5" />
+          <Send className="h-5 w-5" aria-hidden="true" />
         )}
       </Button>
     </form>

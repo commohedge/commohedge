@@ -21,21 +21,21 @@ export function CommodityDataCard({ data }: CommodityDataCardProps) {
     if (Number.isNaN(num)) return String(maturity);
     if (num < 1) {
       const months = Math.round(num * 12);
-      return `${months} mois`;
+      return `${months} month${months > 1 ? "s" : ""}`;
     }
-    return `${num.toFixed(2)} an${num > 1 ? "s" : ""}`;
+    return `${num.toFixed(2)} year${num > 1 ? "s" : ""}`;
   };
 
   const hedgeLabel = data.hedgeDirection === "upside"
-    ? "Protection contre une hausse des prix"
-    : "Protection contre une baisse des prix";
+    ? "Protection against a price rise"
+    : "Protection against a price fall";
 
   return (
     <Card className="mt-4 bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Package className="h-5 w-5 text-primary" />
-          Récapitulatif de la stratégie commodities
+          Commodity strategy summary
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -49,7 +49,7 @@ export function CommodityDataCard({ data }: CommodityDataCardProps) {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">
-              {data.exposure === "buy" ? "Besoin d'acheter" : "Besoin de vendre"}
+              {data.exposure === "buy" ? "Need to buy" : "Need to sell"}
             </p>
             <p className="text-xl font-bold">
               {formatQuantity(data.quantity)} {data.unit || ""} {data.commodity || ""}
@@ -64,7 +64,7 @@ export function CommodityDataCard({ data }: CommodityDataCardProps) {
           <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
             <Calendar className="h-4 w-4 text-muted-foreground" />
             <div>
-              <p className="text-xs text-muted-foreground">Maturité</p>
+              <p className="text-xs text-muted-foreground">Maturity</p>
               <p className="font-medium">{formatMaturity(data.maturity)}</p>
             </div>
           </div>
@@ -72,7 +72,7 @@ export function CommodityDataCard({ data }: CommodityDataCardProps) {
           <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
             <Package className="h-4 w-4 text-muted-foreground" />
             <div>
-              <p className="text-xs text-muted-foreground">Prix actuel</p>
+              <p className="text-xs text-muted-foreground">Current price</p>
               <p className="font-medium">
                 {data.currentPrice !== null ? data.currentPrice.toLocaleString(undefined, { maximumFractionDigits: 4 }) : "—"}
               </p>
@@ -83,7 +83,7 @@ export function CommodityDataCard({ data }: CommodityDataCardProps) {
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
               <Target className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground">Niveau de protection</p>
+                <p className="text-xs text-muted-foreground">Protection level</p>
                 <p className="font-medium">{data.barrier.toLocaleString(undefined, { maximumFractionDigits: 4 })}</p>
               </div>
             </div>
@@ -95,7 +95,7 @@ export function CommodityDataCard({ data }: CommodityDataCardProps) {
             }`}>
               <Shield className={`h-5 w-5 ${data.hedgeDirection === "upside" ? "text-green-500" : "text-red-500"}`} />
               <div className="flex-1">
-                <p className="text-xs text-muted-foreground">Direction de couverture</p>
+                <p className="text-xs text-muted-foreground">Hedge direction</p>
                 <div className="flex items-center gap-2">
                   {data.hedgeDirection === "upside" ? (
                     <TrendingUp className="h-4 w-4 text-green-500" />

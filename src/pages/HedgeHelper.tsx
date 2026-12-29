@@ -8,21 +8,27 @@ import {
   TypingIndicator,
   MarketDataPanel,
   ChatSettingsPanel,
+  ChatHistoryPanel,
+  ChatHistoryDrawer,
+  ChatMarketDialog,
 } from "@/components/hedge-helper";
-import { Bot, Trash2, TrendingUp, Shield, BarChart3, Rocket } from "lucide-react";
+import { Bot, History, LineChart, Trash2, TrendingUp, Shield, BarChart3, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
+import "@/components/hedge-helper/chat-history.css";
 
 const QUICK_ACTIONS = [
-  { icon: Shield, label: "Stratégies de hedging FX", prompt: "Quelles sont les principales stratégies de couverture FOREX pour une entreprise exposée au risque EUR/USD ?" },
-  { icon: TrendingUp, label: "Forwards vs Options", prompt: "Compare les forwards et les options pour couvrir une exposition de change ou une exposition matière première. Avantages et inconvénients de chaque instrument ?" },
-  { icon: BarChart3, label: "Analyser mon risque", prompt: "Comment puis-je évaluer mon exposition au risque de change ou au risque matière première ? Quels sont les indicateurs clés à surveiller ?" },
-  { icon: Shield, label: "Hedging commodities", prompt: "Quelles stratégies de couverture pour une exposition pétrole (WTI/Brent) ou gaz ? Comment gérer le risque de base et le roll yield ?" },
+  { icon: Shield, label: "FX hedging strategies", prompt: "What are the main FX hedging strategies for a company exposed to EUR/USD risk?" },
+  { icon: TrendingUp, label: "Forwards vs options", prompt: "Compare forwards and options for hedging an FX or commodity exposure. What are the advantages and drawbacks of each?" },
+  { icon: BarChart3, label: "Analyze my risk", prompt: "How can I assess my FX or commodity price exposure? Which indicators should I monitor?" },
+  { icon: Shield, label: "Commodity hedging", prompt: "Which hedging strategies fit a crude oil (WTI/Brent) or gas exposure? How should basis risk and roll yield be managed?" },
 ];
 
-const STRATEGY_PROMPT_FX = `Je souhaite initier une stratégie de couverture de change. Peux-tu m'aider à définir les paramètres ? (montant, devise, payer/recevoir, échéance, devise de référence)`;
+const STRATEGY_PROMPT_FX = "I want to start an FX hedge. Help me define the parameters: amount, currency, pay or receive, maturity, and base currency.";
 
-const STRATEGY_PROMPT_COMMO = `Je souhaite initier une stratégie de couverture sur une matière première (pétrole, gaz, métal, agricole). Peux-tu m'aider à définir les paramètres ?`;
+const STRATEGY_PROMPT_COMMO = "I want to start a commodity hedge on oil, gas, metals, or agriculture. Help me define the parameters.";
+
+const HISTORY_COLLAPSED_KEY = "hedge-assistant-history-collapsed";
 
 function buildAppCommodityContext(
   spotPrices: Record<string, number>,
@@ -42,10 +48,43 @@ function buildAppCommodityContext(
   };
 }
 
+function useDesktopHistory() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setDesktop(media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return desktop;
+}
+
 export default function HedgeHelper() {
   const { exposures } = useCommodityData();
   const [liveSpots, setLiveSpots] = useState<Record<string, number>>({});
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<string | undefined>();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
+  const [historyCollapsed, setHistoryCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(HISTORY_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const desktopHistory = useDesktopHistory();
+
+  const toggleHistoryCollapsed = useCallback(() => {
+    setHistoryCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(HISTORY_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        // Collapse still works for this session if storage is unavailable.
+      }
+      return next;
+    });
+  }, []);
 
   const handleLiveSpots = useCallback((spots: Record<string, number>, updatedAt: string) => {
     setLiveSpots(spots);
@@ -56,70 +95,150 @@ export default function HedgeHelper() {
     () => buildAppCommodityContext(liveSpots, liveUpdatedAt, exposures),
     [liveSpots, liveUpdatedAt, exposures]
   );
-  const { messages, isLoading, sendMessage, clearMessages, settings, setSettings, saveSettingsToStorage } = useHedgeChat({ appCommodityContext });
+  const {
+    messages,
+    isLoading,
+    sendMessage,
+    clearMessages,
+    settings,
+    setSettings,
+    saveSettingsToStorage,
+    conversations,
+    activeConversationId,
+    historyLoading,
+    historyError,
+    startNewConversation,
+    selectConversation,
+    deleteConversation,
+  } = useHedgeChat({ appCommodityContext });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const latestMessageRef = useRef<HTMLDivElement>(null);
   const isCommodities = settings.assetClass === "commodities";
+  const busy = isLoading || historyLoading;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    if (CSS.supports("scroll-initial-target", "nearest")) return;
+    latestMessageRef.current?.scrollIntoView({ behavior: "instant", block: "end" });
+  }, [activeConversationId, historyLoading]);
+
+  const historyPanel = (
+    <ChatHistoryPanel
+      conversations={conversations}
+      activeConversationId={activeConversationId}
+      loading={historyLoading}
+      error={historyError}
+      disabled={busy}
+      embedded={!desktopHistory}
+      collapsed={desktopHistory && historyCollapsed}
+      onToggleCollapsed={toggleHistoryCollapsed}
+      onSelect={(id) => {
+        void selectConversation(id);
+        setHistoryOpen(false);
+      }}
+      onNew={() => {
+        startNewConversation();
+        setHistoryOpen(false);
+      }}
+      onDelete={(id) => {
+        void deleteConversation(id);
+      }}
+    />
+  );
 
   return (
     <Layout
       title="Hedge Assistant"
       breadcrumbs={[{ label: "Hedge Assistant" }]}
     >
-      <div className="flex h-[calc(100vh-8rem)] rounded-lg border border-border bg-background overflow-hidden">
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="flex items-center justify-between px-6 py-4 border-b border-border bg-card/50 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-                <Bot className="h-5 w-5 text-primary-foreground" />
+      <div className={`hedge-shell rounded-lg border border-border bg-background${desktopHistory && historyCollapsed ? " hedge-shell--history-collapsed" : ""}`}>
+        {desktopHistory ? historyPanel : (
+          <ChatHistoryDrawer open={historyOpen} onOpenChange={setHistoryOpen}>
+            {historyPanel}
+          </ChatHistoryDrawer>
+        )}
+
+        <div className="hedge-shell__chat">
+          <header className="hedge-chat-header">
+            <div className="hedge-chat-header__title">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary">
+                <Bot className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
               </div>
-              <div>
-                <h1 className="font-semibold text-foreground">Hedge Assistant</h1>
-                <p className="text-xs text-muted-foreground">Assistant hedging FX et matières premières</p>
+              <div className="min-w-0">
+                <h1 className="text-foreground">Hedge Assistant</h1>
+                <p className="hedge-chat-header__subtitle">FX and commodity hedging assistant</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="hedge-chat-header__actions">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="hedge-history-open text-muted-foreground hover:text-foreground"
+                aria-label="History"
+                aria-expanded={historyOpen}
+                aria-controls="chat-history-drawer"
+                onClick={() => setHistoryOpen(true)}
+              >
+                <History className="h-4 w-4" aria-hidden="true" />
+                <span className="hedge-action-label">History</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="hedge-market-open text-muted-foreground hover:text-foreground"
+                aria-label="Market data"
+                aria-expanded={marketOpen}
+                aria-controls="hedge-market-dialog"
+                onClick={() => setMarketOpen(true)}
+              >
+                <LineChart className="h-4 w-4" aria-hidden="true" />
+                <span className="hedge-action-label">Market</span>
+              </Button>
               <ChatSettingsPanel settings={settings} onSettingsChange={setSettings} onSave={saveSettingsToStorage} />
               {messages.length > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={clearMessages}
+                  aria-label="Clear chat"
                   className="text-muted-foreground hover:text-foreground"
                 >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Effacer
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span className="hedge-action-label">Clear</span>
                 </Button>
               )}
             </div>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-6 py-4">
-            {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 mb-6">
-                  <Bot className="h-8 w-8 text-primary" />
+          <div className="hedge-thread">
+            {historyLoading ? (
+              <p className="text-sm text-muted-foreground">Loading conversation…</p>
+            ) : messages.length === 0 ? (
+              <div className="hedge-welcome">
+                <div className="hedge-welcome__intro">
+                  <h2 className="font-bold text-foreground">
+                    Welcome to <span className="text-primary">Hedge Assistant</span>
+                  </h2>
+                  <p>
+                    Ask about FX or commodity hedging, or choose an action.
+                  </p>
                 </div>
-                <h2 className="text-2xl font-bold text-foreground mb-2">
-                  Bienvenue sur <span className="text-primary">Hedge Assistant</span>
-                </h2>
-                <p className="text-muted-foreground max-w-md mb-8">
-                  Je suis l'assistant CommoHedge, spécialisé dans le hedging FX et matières premières.
-                  Posez-moi vos questions sur les stratégies de couverture, l'analyse des risques, ou les instruments dérivés.
-                </p>
 
-                <div className="grid gap-3 w-full max-w-xl">
+                <div className="hedge-welcome__actions">
                   {QUICK_ACTIONS.map((action) => (
                     <button
                       key={action.label}
+                      type="button"
                       onClick={() => sendMessage(action.prompt)}
-                      className="flex items-center gap-3 p-4 bg-card border border-border rounded-xl hover:border-primary/50 hover:bg-secondary/50 transition-all text-left group"
+                      className="flex items-center gap-3 bg-card border border-border rounded-xl hover:border-primary/50 hover:bg-secondary/50 transition-all text-left group"
                     >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary group-hover:bg-primary/20 transition-colors">
-                        <action.icon className="h-5 w-5 text-primary" />
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary group-hover:bg-primary/20 transition-colors">
+                        <action.icon className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
                       <span className="text-sm font-medium text-foreground">{action.label}</span>
                     </button>
@@ -128,14 +247,32 @@ export default function HedgeHelper() {
               </div>
             ) : (
               <div className="space-y-4 max-w-3xl mx-auto">
-                {messages.map((message, index) => (
-                  <ChatMessage
-                    key={index}
-                    message={message}
-                    displayMode={settings.displayMode}
-                    assetClass={settings.assetClass}
-                  />
-                ))}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+                    onClick={() => latestMessageRef.current?.focus()}
+                  >
+                    Jump to latest message
+                  </button>
+                </div>
+                {messages.map((message, index) => {
+                  const latest = index === messages.length - 1;
+                  return (
+                    <div
+                      key={`${activeConversationId ?? "new"}-${index}`}
+                      ref={latest ? latestMessageRef : undefined}
+                      className={latest ? "hedge-thread__latest" : undefined}
+                      tabIndex={latest ? -1 : undefined}
+                    >
+                      <ChatMessage
+                        message={message}
+                        displayMode={settings.displayMode}
+                        assetClass={settings.assetClass}
+                      />
+                    </div>
+                  );
+                })}
                 {isLoading && messages[messages.length - 1]?.role === "user" && (
                   <TypingIndicator />
                 )}
@@ -144,32 +281,36 @@ export default function HedgeHelper() {
             )}
           </div>
 
-          <div className="px-6 py-4 border-t border-border bg-card/50 shrink-0">
-            <div className="max-w-3xl mx-auto space-y-3">
-              <div className="flex justify-center gap-2 flex-wrap">
-                <Button
-                  onClick={() => sendMessage(isCommodities ? STRATEGY_PROMPT_COMMO : STRATEGY_PROMPT_FX)}
-                  disabled={isLoading}
-                  className="gap-2 bg-primary hover:bg-primary/90"
-                >
-                  <Rocket className="h-4 w-4" />
-                  Initier une stratégie {isCommodities ? "commodities" : "FX"}
-                </Button>
-              </div>
+          <div className="hedge-composer shrink-0">
+            <div className="max-w-3xl mx-auto space-y-2">
+              <Button
+                onClick={() => sendMessage(isCommodities ? STRATEGY_PROMPT_COMMO : STRATEGY_PROMPT_FX)}
+                disabled={busy}
+                className="hedge-composer__strategy gap-2 bg-primary hover:bg-primary/90"
+              >
+                <Rocket className="h-4 w-4" aria-hidden="true" />
+                Start a {isCommodities ? "commodity" : "FX"} hedge
+              </Button>
               <ChatInput
                 onSend={sendMessage}
-                isLoading={isLoading}
+                isLoading={busy}
                 placeholder={isCommodities
-                  ? "Posez votre question sur le hedging des matières premières..."
-                  : "Posez votre question sur le hedging de change..."}
+                  ? "Ask about commodity hedging..."
+                  : "Ask about FX hedging..."}
               />
             </div>
           </div>
         </div>
 
-        <div className="hidden lg:block w-80 xl:w-96 border-l border-border">
-          <MarketDataPanel assetClass={settings.assetClass} onLiveSpots={handleLiveSpots} />
-        </div>
+        {desktopHistory ? (
+          <div className="hedge-market border-l border-border">
+            <MarketDataPanel assetClass={settings.assetClass} onLiveSpots={handleLiveSpots} />
+          </div>
+        ) : (
+          <ChatMarketDialog open={marketOpen} onOpenChange={setMarketOpen}>
+            <MarketDataPanel assetClass={settings.assetClass} onLiveSpots={handleLiveSpots} />
+          </ChatMarketDialog>
+        )}
       </div>
     </Layout>
   );
