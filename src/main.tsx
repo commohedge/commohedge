@@ -1,8 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
+import { installStaleChunkReload } from './lib/staleChunkReload'
 import './index.css'
 import './themes/bloomberg.css'
+
+installStaleChunkReload();
 
 const rootElement = document.getElementById("root");
 

@@ -5,9 +5,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
 import { performEmergencyRecovery, validateAndRepairLocalStorage } from "@/utils/emergencyRecovery";
+import { lazyPage } from "@/lib/lazyPage";
 
 // Lazy load the Index component to prevent blocking
-const Index = React.lazy(() => import("./Index"));
+const Index = lazyPage(() => import("./Index"));
 
 // Error boundary component
 class StrategyBuilderErrorBoundary extends React.Component<
