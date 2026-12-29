@@ -7,7 +7,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { handleStrategy } from "./strategy.ts";
-import { handleTerminal } from "./terminal.ts";
+import { handleTerminal, quoteTerminalAll } from "./terminal.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -425,6 +425,17 @@ Deno.serve(async (req) => {
       return json(result.body, result.status);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Databento strategy request failed";
+      console.error("[databento-market]", message);
+      return json({ success: false, error: message }, 502);
+    }
+  }
+
+  if (action === "quoteTerminalAll") {
+    try {
+      const result = await quoteTerminalAll(body, key);
+      return json(result.body, result.status);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Databento terminal quote failed";
       console.error("[databento-market]", message);
       return json({ success: false, error: message }, 502);
     }

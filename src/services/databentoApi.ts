@@ -90,7 +90,16 @@ export async function fetchDatabentoMarket(
   return result;
 }
 
-export type DatabentoOutright = { symbol: string; expiration: string };
+export type DatabentoOutright = {
+  symbol: string;
+  expiration: string;
+  exchange?: string;
+  currency?: string;
+  tick?: number;
+  contractSize?: number;
+  unit?: string;
+  asset?: string;
+};
 
 export type DatabentoStrategyLeg = {
   name: string;
@@ -217,6 +226,8 @@ export type DatabentoTerminalOption = {
   expiration: string;
   strike: number;
   right: "C" | "P";
+  asset?: string;
+  currency?: string;
 };
 
 export type DatabentoTerminalPrice = {
@@ -225,10 +236,37 @@ export type DatabentoTerminalPrice = {
   asOf: string;
   source?: "settlement" | "close";
   venueIv?: number;
+  venueDelta?: number;
+  settlementFinal?: boolean;
+  settlementActual?: boolean;
+  open?: number;
+  high?: number;
+  low?: number;
+  close?: number;
+  officialClose?: number;
+  vwap?: number;
+  netChange?: number;
+  volume?: number;
+  openInterest?: number;
+  clearedVolume?: number;
 };
 
 export function quoteDatabentoTerminal(phase: DatabentoTerminalPhase, payload: Record<string, unknown>) {
   return invokeDatabento<DatabentoTerminalQuote>({ action: "quoteTerminal", phase, ...payload });
+}
+
+export type DatabentoTerminalAllQuote = {
+  success: boolean;
+  costUsd: number;
+  billableBytes: number;
+  recordCount: number;
+  items: { phase: DatabentoTerminalPhase; costUsd: number; billableBytes: number; recordCount: number; note: string }[];
+  skipped?: string[];
+  note?: string;
+};
+
+export function quoteDatabentoTerminalAll(payload: Record<string, unknown>) {
+  return invokeDatabento<DatabentoTerminalAllQuote>({ action: "quoteTerminalAll", ...payload });
 }
 
 export function fetchDatabentoTerminal<T>(phase: DatabentoTerminalPhase, payload: Record<string, unknown>, acceptedCostUsd: number) {

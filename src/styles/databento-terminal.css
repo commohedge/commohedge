@@ -1,0 +1,124 @@
+.db-desk {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+.db-desk-metric {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  padding: 0.7rem 0.85rem;
+}
+
+.db-desk-metric span {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+.db-desk-metric strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.db-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.db-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 70vh);
+  border: 1px solid hsl(var(--border));
+}
+
+.db-table-wrap:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.db-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.db-table th,
+.db-table td {
+  white-space: nowrap;
+  padding: 0.38rem 0.6rem;
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: left;
+}
+
+.db-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.db-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: hsl(var(--card));
+  font-weight: 600;
+}
+
+.db-table .num {
+  text-align: right;
+}
+
+.db-table tbody tr:hover td,
+.db-table tbody tr:hover th {
+  background: hsl(var(--muted) / 0.45);
+}
+
+.db-table .db-front th,
+.db-table .db-front td {
+  background: hsl(var(--primary) / 0.08);
+}
+
+.db-table .db-atm th,
+.db-table .db-atm td {
+  background: hsl(var(--primary) / 0.12);
+}
+
+.db-pos { color: hsl(var(--positive, 142 70% 35%)); }
+.db-neg { color: hsl(var(--destructive)); }
+
+.db-chain-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.db-call { color: #7c3aed; }
+.db-put { color: #0f766e; }

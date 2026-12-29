@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Layout } from "@/components/Layout";
 import { DatabentoVolSurface } from "@/components/DatabentoVolSurface";
+import {
+  FuturesBoard,
+  MarketSnapshot,
+  OptionChainBoard,
+  OptionTape,
+  RateBoard,
+  formatBoardPrice,
+} from "@/components/DatabentoMarketBoard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,16 +20,18 @@ import {
   formatBytes,
   formatUsd,
   quoteDatabentoTerminal,
+  quoteDatabentoTerminalAll,
   type DatabentoOutright,
+  type DatabentoTerminalAllQuote,
   type DatabentoTerminalOption,
   type DatabentoTerminalPhase,
+  type DatabentoTerminalPrice,
   type DatabentoTerminalQuote,
 } from "@/services/databentoApi";
-import { cacheHasMarketData, readTerminalCache, writeTerminalCache } from "@/services/databentoTerminalCache";
+import { cacheHasMarketData, readTerminalCache, writeTerminalCache, type TerminalRateRow } from "@/services/databentoTerminalCache";
 import { black76ImpliedVolPercent, rateOnDate, yearsToExpiration } from "@/services/databentoTerminalIv";
 import {
   OPTION_PRICE_BATCH,
-  TABLE_ROW_LIMIT,
   matchesOptionFilter,
   normalizeOptionStrikes,
   selectAllTerminalOptions,
@@ -32,8 +42,18 @@ import {
 } from "@/services/databentoTerminalOptions";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-type PriceRow = { symbol: string; price: number; asOf: string; source?: "settlement" | "close"; venueIv?: number };
-type RateRow = { symbol: string; expiration: string; price: number; rate: number; asOf: string };
+type PriceRow = DatabentoTerminalPrice;
+type RateRow = TerminalRateRow;
+
+const DATASETS: Record<string, string> = {
+  CL: "GLBX.MDP3", NG: "GLBX.MDP3", HO: "GLBX.MDP3", RB: "GLBX.MDP3",
+  BRN: "IFEU.IMPACT", G: "IFEU.IMPACT", TFM: "NDEX.IMPACT",
+  GC: "GLBX.MDP3", SI: "GLBX.MDP3", HG: "GLBX.MDP3", PL: "GLBX.MDP3", PA: "GLBX.MDP3", ALI: "GLBX.MDP3",
+  ZC: "GLBX.MDP3", ZW: "GLBX.MDP3", KE: "GLBX.MDP3", ZS: "GLBX.MDP3", ZL: "GLBX.MDP3", ZM: "GLBX.MDP3",
+  ZO: "GLBX.MDP3", ZR: "GLBX.MDP3", LE: "GLBX.MDP3", HE: "GLBX.MDP3", GF: "GLBX.MDP3",
+  CC: "IFUS.IMPACT", KC: "IFUS.IMPACT", CT: "IFUS.IMPACT", SB: "IFUS.IMPACT", OJ: "IFUS.IMPACT",
+  C: "IFEU.IMPACT", RC: "IFEU.IMPACT", W: "IFEU.IMPACT",
+};
 
 const STEPS: { phase: DatabentoTerminalPhase; title: string; detail: string }[] = [
   { phase: "futures-definitions", title: "1. Futures definitions", detail: "Every live outright future for the selected commodity." },
@@ -52,9 +72,7 @@ function todayLocal() {
 }
 
 function formatPrice(value: number) {
-  if (!Number.isFinite(value)) return "—";
-  const digits = Math.abs(value) >= 100 ? 2 : Math.abs(value) >= 10 ? 3 : 4;
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: digits });
+  return formatBoardPrice(value);
 }
 
 function allWithOptions(
@@ -98,10 +116,10 @@ async function downloadOptionPrices(appSymbol: string, symbols: string[], accept
     if (quoted > acceptedCostUsd + 1e-6) {
       throw new Error(`The cost is now $${quoted.toFixed(6)}, above the accepted quote. Already downloaded batches stay in the cache.`);
     }
-    const result = await fetchDatabentoTerminal<{ prices: PriceRow[] }>("option-prices", { appSymbol, symbols: batch }, batchQuote.costUsd);
+    const result = await fetchDatabentoTerminal<{ prices: PriceRow[]; quotedCostUsd?: number }>("option-prices", { appSymbol, symbols: batch }, acceptedCostUsd);
     prices.push(...result.prices);
   }
-  return prices;
+  return { prices, costUsd: quoted };
 }
 
 function parseStrikeBound(value: string) {
@@ -135,15 +153,6 @@ function mergeOptionPrices(existing: PriceRow[], incoming: PriceRow[]) {
   return [...map.values()];
 }
 
-function selectedFromSnap(snap: TerminalSnap) {
-  return selectAllTerminalOptions(snap.options, snap.selectedUnderlyings);
-}
-
-function missingFromSnap(snap: TerminalSnap) {
-  const have = pricedKeys(snap.optionPrices);
-  return selectedFromSnap(snap).filter((row) => !have.has(row.symbol) && !have.has(symbolKey(row.symbol)));
-}
-
 /** ICE outrights keep the padded root and the switch character !. CME outrights have no spaces. */
 function listedOutright(symbol: string) {
   if (!symbol || symbol.startsWith("UD:") || symbol.includes("-")) return false;
@@ -153,24 +162,6 @@ function listedOutright(symbol: string) {
 
 function definitionsReady(rows: { symbol: string }[]) {
   return rows.length > 0 && rows.every((row) => listedOutright(row.symbol));
-}
-
-function readyRunAllPhases(snap: TerminalSnap) {
-  const phases: DatabentoTerminalPhase[] = [];
-  if (!definitionsReady(snap.futures)) phases.push("futures-definitions");
-  else if (!snap.futurePrices.length) phases.push("futures-prices");
-  if (!definitionsReady(snap.rateOutrights)) phases.push("rate-definitions");
-  else if (!snap.rates.length) phases.push("rate-prices");
-  if (definitionsReady(snap.futures) && snap.futurePrices.length && !snap.options.length) phases.push("option-definitions");
-  if (snap.options.length && missingFromSnap(snap).length) phases.push("option-prices");
-  return phases;
-}
-
-function payloadFromSnap(phase: DatabentoTerminalPhase, snap: TerminalSnap, appSymbol: string) {
-  if (phase === "futures-prices" || phase === "option-definitions") return { appSymbol, futures: snap.futures };
-  if (phase === "rate-prices") return { appSymbol, rateOutrights: snap.rateOutrights };
-  if (phase === "option-prices") return { appSymbol, symbols: missingFromSnap(snap).map((row) => row.symbol) };
-  return { appSymbol };
 }
 
 export default function DatabentoTerminal() {
@@ -188,12 +179,7 @@ export default function DatabentoTerminal() {
   const [error, setError] = useState<string | null>(null);
   const [curveReady, setCurveReady] = useState(false);
   const [surfaceRight, setSurfaceRight] = useState<"C" | "P">("C");
-  const [runAllQuote, setRunAllQuote] = useState<{
-    costUsd: number;
-    billableBytes: number;
-    recordCount: number;
-    items: { phase: DatabentoTerminalPhase; quote: DatabentoTerminalQuote; payload: Record<string, unknown> }[];
-  } | null>(null);
+  const [runAllQuote, setRunAllQuote] = useState<DatabentoTerminalAllQuote | null>(null);
   const curveRef = useRef<HTMLDivElement>(null);
   const runAllQuoteRef = useRef<HTMLDivElement>(null);
   const runAllNoteRef = useRef<HTMLDivElement>(null);
@@ -327,7 +313,7 @@ export default function DatabentoTerminal() {
   const pricedRows = useMemo(() => optionPrices.flatMap((market) => {
     const option = optionBySymbol.get(market.symbol) || optionBySymbol.get(symbolKey(market.symbol));
     if (!option) return [];
-    return [{ ...option, price: market.price, asOf: market.asOf }];
+    return [{ ...option, ...market }];
   }), [optionPrices, optionBySymbol]);
 
   const missingOptionSymbols = useMemo(() => {
@@ -415,7 +401,8 @@ export default function DatabentoTerminal() {
         const usable = underlyingsWithOptions(futures, new Set(futurePrices.map((row) => row.symbol)), normalized);
         setDownloadNote(`${normalized.length} live options downloaded on ${usable.length} futures and saved to cache.`);
       } else {
-        const prices = await downloadOptionPrices(symbol, missingOptionSymbols.map((row) => row.symbol), quote.costUsd);
+        const downloaded = await downloadOptionPrices(symbol, missingOptionSymbols.map((row) => row.symbol), quote.costUsd);
+        const prices = downloaded.prices;
         setOptionPrices((prev) => mergeOptionPrices(prev, prices));
         setDownloadNote(`${prices.length} option prices downloaded and saved to cache.`);
         if (rates.length) setCurveReady(true);
@@ -429,43 +416,36 @@ export default function DatabentoTerminal() {
     }
   };
 
-  const quoteRunAll = async (snap: TerminalSnap) => {
-    const phases = readyRunAllPhases(snap);
-    if (!phases.length) {
-      setRunAllQuote(null);
-      setDownloadNote("Every step is already loaded from cache. No Databento request was sent.");
-      if (snap.rates.length && snap.optionPrices.length) {
-        setCurveReady(true);
-        requestAnimationFrame(() => curveRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-      } else {
-        requestAnimationFrame(() => runAllNoteRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-      }
-      return;
-    }
-    const items = [];
-    for (const phase of phases) {
-      const payload = payloadFromSnap(phase, snap, symbol);
-      const quote = phase === "option-prices"
-        ? await quoteOptionPrices(symbol, (payload.symbols as string[]) || [])
-        : await quoteDatabentoTerminal(phase, payload);
-      items.push({ phase, quote, payload });
-    }
-    setQuote(null);
-    setRunAllQuote({
-      items,
-      costUsd: items.reduce((sum, item) => sum + item.quote.costUsd, 0),
-      billableBytes: items.reduce((sum, item) => sum + item.quote.billableBytes, 0),
-      recordCount: items.reduce((sum, item) => sum + item.quote.recordCount, 0),
-    });
-    requestAnimationFrame(() => runAllQuoteRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-
   const startRunAll = async () => {
     setBusy(true);
     setError(null);
     setRunAllQuote(null);
     try {
-      await quoteRunAll({ futures, futurePrices, rateOutrights, rates, options, optionPrices, selectedUnderlyings });
+      const missingOptions = options.length
+        ? options.filter((row) => !pricedKeys(optionPrices).has(row.symbol) && !pricedKeys(optionPrices).has(symbolKey(row.symbol))).map((row) => row.symbol)
+        : [];
+      const quote = await quoteDatabentoTerminalAll({
+        appSymbol: symbol,
+        futures,
+        futurePricesLoaded: futurePrices.length > 0,
+        rateOutrights,
+        ratesLoaded: rates.length > 0,
+        optionsLoaded: options.length > 0,
+        optionSymbols: missingOptions,
+      });
+      if (!quote.items.length) {
+        setDownloadNote("Every step is already loaded from cache. No Databento request was sent.");
+        if (rates.length && optionPrices.length) {
+          setCurveReady(true);
+          requestAnimationFrame(() => curveRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        } else {
+          requestAnimationFrame(() => runAllNoteRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        }
+        return;
+      }
+      setQuote(null);
+      setRunAllQuote(quote);
+      requestAnimationFrame(() => runAllQuoteRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Run all quote failed");
     } finally {
@@ -478,64 +458,80 @@ export default function DatabentoTerminal() {
     setBusy(true);
     setError(null);
     const snap: TerminalSnap = { futures, futurePrices, rateOutrights, rates, options, optionPrices, selectedUnderlyings };
+    let remaining = runAllQuote.costUsd;
+    const spend = (cost: number | undefined) => {
+      if (cost == null || !Number.isFinite(cost)) throw new Error("The download did not return its cost. Already downloaded steps stay in the cache.");
+      if (cost > remaining + 1e-6) {
+        throw new Error(`The next step costs $${cost.toFixed(6)}, above the remaining confirmed amount. Already downloaded steps stay in the cache.`);
+      }
+      remaining -= cost;
+    };
     try {
-      for (const item of runAllQuote.items) {
-        const phase = item.phase;
-        if (phase === "futures-definitions") {
-          const result = await fetchDatabentoTerminal<{ futures: DatabentoOutright[] }>(phase, item.payload, item.quote.costUsd);
-          snap.futures = result.futures;
-          snap.futurePrices = [];
-          snap.options = [];
-          snap.optionPrices = [];
-          snap.selectedUnderlyings = [];
-          setFutures(result.futures);
-          setFuturePrices([]);
-          setOptions([]);
-          setOptionPrices([]);
-          setSelectedUnderlyings([]);
-          setCurveReady(false);
-        } else if (phase === "futures-prices") {
-          const result = await fetchDatabentoTerminal<{ prices: PriceRow[] }>(phase, item.payload, item.quote.costUsd);
-          snap.futurePrices = result.prices;
-          snap.selectedUnderlyings = snap.options.length ? allWithOptions(snap.futures, result.prices, snap.options) : result.prices.map((row) => row.symbol);
-          setFuturePrices(result.prices);
-          setSelectedUnderlyings(snap.selectedUnderlyings);
-        } else if (phase === "rate-definitions") {
-          const result = await fetchDatabentoTerminal<{ rateOutrights: DatabentoOutright[] }>(phase, item.payload, item.quote.costUsd);
-          snap.rateOutrights = result.rateOutrights;
-          snap.rates = [];
-          setRateOutrights(result.rateOutrights);
-          setRates([]);
-          setCurveReady(false);
-        } else if (phase === "rate-prices") {
-          const result = await fetchDatabentoTerminal<{ contracts: RateRow[] }>(phase, item.payload, item.quote.costUsd);
-          snap.rates = result.contracts;
-          setRates(result.contracts);
-        } else if (phase === "option-definitions") {
-          const result = await fetchDatabentoTerminal<{ options: DatabentoTerminalOption[] }>(phase, item.payload, item.quote.costUsd);
-          const forwards = new Map(snap.futurePrices.map((row) => [row.symbol, row.price]));
-          const normalized = normalizeOptionStrikes(result.options, forwards);
-          snap.options = normalized;
-          snap.optionPrices = [];
-          snap.selectedUnderlyings = allWithOptions(snap.futures, snap.futurePrices, normalized);
-          setOptions(normalized);
-          setOptionPrices([]);
-          setSelectedUnderlyings(snap.selectedUnderlyings);
-          setCurveReady(false);
-        } else {
-          const prices = await downloadOptionPrices(symbol, (item.payload.symbols as string[]) || [], item.quote.costUsd);
-          snap.optionPrices = mergeOptionPrices(snap.optionPrices, prices);
-          setOptionPrices(snap.optionPrices);
-        }
+      if (!definitionsReady(snap.futures)) {
+        const result = await fetchDatabentoTerminal<{ futures: DatabentoOutright[]; quotedCostUsd?: number }>("futures-definitions", { appSymbol: symbol }, remaining);
+        spend(result.quotedCostUsd);
+        snap.futures = result.futures;
+        snap.futurePrices = [];
+        snap.options = [];
+        snap.optionPrices = [];
+        snap.selectedUnderlyings = [];
+        setFutures(result.futures);
+        setFuturePrices([]);
+        setOptions([]);
+        setOptionPrices([]);
+        setSelectedUnderlyings([]);
+        setCurveReady(false);
+      }
+      if (!snap.futurePrices.length) {
+        const result = await fetchDatabentoTerminal<{ prices: PriceRow[]; quotedCostUsd?: number }>("futures-prices", { appSymbol: symbol, futures: snap.futures }, remaining);
+        spend(result.quotedCostUsd);
+        snap.futurePrices = result.prices;
+        setFuturePrices(result.prices);
+      }
+      if (!definitionsReady(snap.rateOutrights)) {
+        const result = await fetchDatabentoTerminal<{ rateOutrights: DatabentoOutright[]; quotedCostUsd?: number }>("rate-definitions", { appSymbol: symbol }, remaining);
+        spend(result.quotedCostUsd);
+        snap.rateOutrights = result.rateOutrights;
+        snap.rates = [];
+        setRateOutrights(result.rateOutrights);
+        setRates([]);
+        setCurveReady(false);
+      }
+      if (!snap.rates.length) {
+        const result = await fetchDatabentoTerminal<{ contracts: RateRow[]; quotedCostUsd?: number }>("rate-prices", { appSymbol: symbol, rateOutrights: snap.rateOutrights }, remaining);
+        spend(result.quotedCostUsd);
+        snap.rates = result.contracts;
+        setRates(result.contracts);
+      }
+      if (!snap.options.length) {
+        const result = await fetchDatabentoTerminal<{ options: DatabentoTerminalOption[]; quotedCostUsd?: number }>("option-definitions", { appSymbol: symbol, futures: snap.futures }, remaining);
+        spend(result.quotedCostUsd);
+        const forwards = new Map(snap.futurePrices.map((row) => [row.symbol, row.price]));
+        snap.options = normalizeOptionStrikes(result.options, forwards);
+        snap.optionPrices = [];
+        setOptions(snap.options);
+        setOptionPrices([]);
+        setCurveReady(false);
+      }
+      snap.selectedUnderlyings = allWithOptions(snap.futures, snap.futurePrices, snap.options);
+      setSelectedUnderlyings(snap.selectedUnderlyings);
+      const have = pricedKeys(snap.optionPrices);
+      const missing = selectAllTerminalOptions(snap.options, snap.selectedUnderlyings)
+        .filter((row) => !have.has(row.symbol) && !have.has(symbolKey(row.symbol)))
+        .map((row) => row.symbol);
+      if (missing.length) {
+        const downloaded = await downloadOptionPrices(symbol, missing, remaining);
+        spend(downloaded.costUsd);
+        snap.optionPrices = mergeOptionPrices(snap.optionPrices, downloaded.prices);
+        setOptionPrices(snap.optionPrices);
       }
       setCacheNote(null);
-      setDownloadNote(`Run all downloaded ${runAllQuote.items.length} step${runAllQuote.items.length === 1 ? "" : "s"} and saved them to cache.`);
+      setDownloadNote("Run all downloaded every remaining step and saved them to cache.");
       setRunAllQuote(null);
       if (snap.rates.length && snap.optionPrices.length) {
         setCurveReady(true);
         requestAnimationFrame(() => curveRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       }
-      if (readyRunAllPhases(snap).length) await quoteRunAll(snap);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Run all download failed");
     } finally {
@@ -689,6 +685,19 @@ export default function DatabentoTerminal() {
           </CardContent>
         </Card>
 
+        {futures.length > 0 && (
+          <MarketSnapshot
+            product={product ? `${product.symbol} · ${product.name}` : symbol}
+            currency={product?.currency || ""}
+            dataset={DATASETS[symbol] || "Databento"}
+            futures={futures}
+            prices={futurePrices}
+            rates={rates}
+            options={options}
+            optionPrices={optionPrices}
+          />
+        )}
+
         {(cacheNote || downloadNote) && !quote && (
           <div ref={runAllNoteRef}>
           <Card>
@@ -707,7 +716,7 @@ export default function DatabentoTerminal() {
           <CardHeader>
             <CardTitle>Run all</CardTitle>
             <CardDescription>
-              Quotes every remaining step that can be priced now. Later steps are quoted as soon as the previous downloads finish. Cached steps are skipped. Nothing is billed until you confirm the estimated cost.
+              Quotes every remaining step in one estimate, including the futures curve, the rate curve, the option chain, and the option prices. Cached steps are skipped. Nothing is billed until you confirm that total.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -748,7 +757,7 @@ export default function DatabentoTerminal() {
           <Card>
             <CardHeader>
               <CardTitle>Run all cost quote</CardTitle>
-              <CardDescription>This estimate is free. Credits are used only after Confirm and download.</CardDescription>
+              <CardDescription>This is the estimate for every remaining step. It is free. Credits are used only after Confirm and download.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-6 text-sm">
@@ -758,10 +767,10 @@ export default function DatabentoTerminal() {
               </div>
               <ul className="text-xs text-muted-foreground space-y-1">
                 {runAllQuote.items.map((item) => (
-                  <li key={item.phase}>{item.phase}: {formatUsd(item.quote.costUsd)} · {item.quote.recordCount} records</li>
+                  <li key={item.phase}>{item.phase}: {formatUsd(item.costUsd)} · {item.recordCount} records. {item.note}</li>
                 ))}
               </ul>
-              <p className="text-xs text-muted-foreground">If more steps remain after this download, their cost is quoted next and waits for another confirmation.</p>
+              <p className="text-xs text-muted-foreground">Confirming downloads every listed step. The run stops before a step that would exceed this total.</p>
               <div className="flex gap-2">
                 <Button onClick={() => void confirmRunAll()} disabled={busy}>Confirm and download ({formatUsd(runAllQuote.costUsd)})</Button>
                 <Button variant="outline" onClick={() => setRunAllQuote(null)} disabled={busy}>Cancel</Button>
@@ -829,9 +838,12 @@ export default function DatabentoTerminal() {
               {futurePrices.length > 0 && (
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={futurePrices.map((row) => ({ ...row, expiration: futures.find((f) => f.symbol === row.symbol)?.expiration || row.symbol }))}>
+                    <LineChart data={[...futures].sort((a, b) => a.expiration.localeCompare(b.expiration)).flatMap((future) => {
+                      const price = priceBySymbol.get(future.symbol);
+                      return price ? [{ symbol: future.symbol, expiration: future.expiration, price: price.price }] : [];
+                    })}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="symbol" />
+                      <XAxis dataKey="expiration" />
                       <YAxis domain={["auto", "auto"]} />
                       <Tooltip />
                       <Line type="monotone" dataKey="price" stroke="#2563eb" dot />
@@ -847,41 +859,16 @@ export default function DatabentoTerminal() {
                   Select every future with options
                 </Button>
               )}
-              <div className="overflow-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-muted-foreground">
-                      <th className="py-1">Use</th><th>Future</th><th>Expiration</th><th>Price</th><th>As of</th><th>Options</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {futures.map((future) => {
-                      const price = priceBySymbol.get(future.symbol);
-                      const checked = selectedUnderlyings.includes(future.symbol);
-                      const optionCount = optionCountByUnderlying.get(future.symbol) || 0;
-                      return (
-                        <tr key={future.symbol} className="border-t">
-                          <td className="py-1">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={!price || (options.length > 0 && optionCount === 0)}
-                              onChange={() => {
-                                setSelectedUnderlyings((prev) => checked ? prev.filter((item) => item !== future.symbol) : [...prev, future.symbol]);
-                              }}
-                            />
-                          </td>
-                          <td>{future.symbol}</td>
-                          <td>{future.expiration}</td>
-                          <td>{price ? formatPrice(price.price) : "—"}</td>
-                          <td>{price?.asOf || "—"}</td>
-                          <td>{options.length ? optionCount : "—"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <FuturesBoard
+                futures={futures}
+                prices={futurePrices}
+                optionCountByUnderlying={optionCountByUnderlying}
+                optionsLoaded={options.length > 0}
+                selected={selectedUnderlyings}
+                onToggle={(futureSymbol, checked) => {
+                  setSelectedUnderlyings((prev) => checked ? prev.filter((item) => item !== futureSymbol) : [...prev, futureSymbol]);
+                }}
+              />
             </CardContent>
           </Card>
         )}
@@ -898,21 +885,8 @@ export default function DatabentoTerminal() {
                     : "Rate definitions downloaded. Estimate the rate curve to load the closes."}
               </CardDescription>
             </CardHeader>
-            <CardContent className="overflow-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-muted-foreground"><th className="py-1">Contract</th><th>Expiration</th><th>Price</th><th>Rate</th><th>As of</th></tr></thead>
-                <tbody>
-                  {(rates.length ? rates : rateOutrights.map((row) => ({ symbol: row.symbol, expiration: row.expiration, price: NaN, rate: NaN, asOf: "" }))).map((row) => (
-                    <tr key={row.symbol} className="border-t">
-                      <td className="py-1">{row.symbol}</td>
-                      <td>{row.expiration}</td>
-                      <td>{Number.isFinite(row.price) ? formatPrice(row.price) : "—"}</td>
-                      <td>{Number.isFinite(row.rate) ? `${row.rate.toFixed(3)}%` : "—"}</td>
-                      <td>{row.asOf || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <CardContent>
+              <RateBoard rows={rates.length ? rates : rateOutrights.map((row) => ({ symbol: row.symbol, expiration: row.expiration, price: NaN, rate: NaN, asOf: "" }))} />
             </CardContent>
           </Card>
         )}
@@ -944,55 +918,16 @@ export default function DatabentoTerminal() {
               ))}
 
               {chainSummary.length > 0 && (
-                <div className="overflow-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-muted-foreground">
-                        <th className="py-1">Underlying future</th><th>Future expiry</th><th>Options</th><th>Strike min</th><th>Strike max</th><th>Option expiries</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {chainSummary.map((row) => (
-                        <tr key={row.underlying} className="border-t">
-                          <td className="py-1">{row.underlying}</td>
-                          <td>{row.expiration}</td>
-                          <td>{row.count}</td>
-                          <td>{formatPrice(row.strikeMin)}</td>
-                          <td>{formatPrice(row.strikeMax)}</td>
-                          <td>{row.expirations.join(", ")}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  {chainSummary.length} futures carry listed options. The chain below groups calls and puts on the same strike.
+                </p>
               )}
 
               {visibleSelected.length > 0 && (
-                <div className="overflow-auto max-h-80">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-muted-foreground">
-                        <th className="py-1">Option</th><th>Underlying</th><th>Expiry</th><th>Strike</th><th>Right</th><th>Vs future</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleSelected.slice(0, TABLE_ROW_LIMIT).map((row) => {
-                        const forward = forwardByUnderlying.get(row.underlying) || 0;
-                        const moneyness = forward > 0 ? ((row.strike / forward) - 1) * 100 : 0;
-                        return (
-                          <tr key={row.symbol} className="border-t">
-                            <td className="py-1">{row.symbol}</td>
-                            <td>{row.underlying}</td>
-                            <td>{row.expiration}</td>
-                            <td>{formatPrice(row.strike)}</td>
-                            <td>{row.right === "C" ? "Call" : "Put"}</td>
-                            <td>{moneyness >= 0 ? "+" : ""}{moneyness.toFixed(1)}%</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <>
+                  <OptionChainBoard rows={visibleSelected} forwardByUnderlying={forwardByUnderlying} rightFilter={filter.right} />
+                  <OptionTape rows={visibleSelected} mode="selection" />
+                </>
               )}
             </CardContent>
           </Card>
@@ -1002,37 +937,21 @@ export default function DatabentoTerminal() {
           <Card>
             <CardHeader>
               <CardTitle>Option prices</CardTitle>
-              <CardDescription>{visiblePriced.length} of {optionPrices.length} downloaded prices match the current filters. The table shows the first {TABLE_ROW_LIMIT}.</CardDescription>
+              <CardDescription>
+                {visiblePriced.length} of {optionPrices.length} downloaded prices match the current filters. Calls and puts are read on the same strike. Venue IV appears only when the dataset publishes statistic 14.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {filterBar(true)}
-              <div className="overflow-auto max-h-80">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-muted-foreground">
-                      <th className="py-1">Option</th><th>Underlying</th><th>Expiry</th><th>Strike</th><th>Right</th><th>Price</th><th>Source</th><th>Venue IV</th><th>As of</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visiblePriced.slice(0, TABLE_ROW_LIMIT).map((row) => {
-                      const market = optionPrices.find((item) => item.symbol === row.symbol || symbolKey(item.symbol) === symbolKey(row.symbol));
-                      return (
-                      <tr key={row.symbol} className="border-t">
-                        <td className="py-1">{row.symbol}</td>
-                        <td>{row.underlying}</td>
-                        <td>{row.expiration}</td>
-                        <td>{formatPrice(row.strike)}</td>
-                        <td>{row.right === "C" ? "Call" : "Put"}</td>
-                        <td>{formatPrice(row.price)}</td>
-                        <td>{market?.source === "settlement" ? "Settlement" : "Close"}</td>
-                        <td>{market?.venueIv != null ? formatPrice(market.venueIv) : "—"}</td>
-                        <td>{row.asOf || "—"}</td>
-                      </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <OptionChainBoard
+                rows={visiblePriced.map((row) => {
+                  const solved = ivRows.find((item) => item.symbol === row.symbol);
+                  return solved ? { ...row, iv: solved.iv, ratePct: solved.ratePct, forward: solved.forward } : row;
+                })}
+                forwardByUnderlying={forwardByUnderlying}
+                rightFilter={filter.right}
+              />
+              <OptionTape rows={visiblePriced} mode="prices" />
             </CardContent>
           </Card>
         )}
@@ -1128,31 +1047,11 @@ export default function DatabentoTerminal() {
             <Card>
               <CardHeader>
                 <CardTitle>Option IV</CardTitle>
-                <CardDescription>{visibleIv.length} {visibleIv.length === 1 ? "row" : "rows"} after filters. The table shows the first {TABLE_ROW_LIMIT}.</CardDescription>
+                <CardDescription>{visibleIv.length} {visibleIv.length === 1 ? "row" : "rows"} after filters. Black-76 IV is solved locally from the Databento price, the future, and the rate.</CardDescription>
               </CardHeader>
-              <CardContent className="overflow-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-muted-foreground">
-                      <th className="py-1">Option</th><th>Underlying</th><th>Expiry</th><th>Strike</th><th>Right</th><th>Price</th><th>Future</th><th>Rate</th><th>IV</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleIv.slice(0, TABLE_ROW_LIMIT).map((row) => (
-                      <tr key={row.symbol} className="border-t">
-                        <td className="py-1">{row.symbol}</td>
-                        <td>{row.underlying}</td>
-                        <td>{row.expiration}</td>
-                        <td>{formatPrice(row.strike)}</td>
-                        <td>{row.right === "C" ? "Call" : "Put"}</td>
-                        <td>{formatPrice(row.price)}</td>
-                        <td>{formatPrice(row.forward)}</td>
-                        <td>{row.ratePct.toFixed(3)}%</td>
-                        <td>{row.iv == null ? "—" : `${row.iv.toFixed(2)}%`}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <CardContent className="space-y-3">
+                <OptionChainBoard rows={visibleIv} forwardByUnderlying={forwardByUnderlying} rightFilter={filter.right} />
+                <OptionTape rows={visibleIv} mode="iv" />
               </CardContent>
             </Card>
           </div>

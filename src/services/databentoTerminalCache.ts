@@ -1,7 +1,7 @@
-import type { DatabentoOutright, DatabentoTerminalOption } from "@/services/databentoApi";
+import type { DatabentoOutright, DatabentoTerminalOption, DatabentoTerminalPrice } from "@/services/databentoApi";
 
-export type TerminalPriceRow = { symbol: string; price: number; asOf: string; source?: "settlement" | "close"; venueIv?: number };
-export type TerminalRateRow = { symbol: string; expiration: string; price: number; rate: number; asOf: string };
+export type TerminalPriceRow = DatabentoTerminalPrice;
+export type TerminalRateRow = DatabentoTerminalPrice & { expiration: string; rate: number };
 
 export type DatabentoTerminalCache = {
   symbol: string;

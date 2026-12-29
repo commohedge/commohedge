@@ -104,16 +104,17 @@ export function useHedgeChat(options?: UseHedgeChatOptions) {
     };
 
     void loadHistory();
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) {
         viewEpochRef.current += 1;
         setConversations([]);
         setMessages([]);
         setActiveConversation(null);
         setHistoryError(null);
+        setHistoryLoading(false);
         return;
       }
-      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+      if (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "INITIAL_SESSION") {
         void loadHistory();
       }
     });

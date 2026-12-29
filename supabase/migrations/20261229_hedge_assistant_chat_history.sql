@@ -30,11 +30,66 @@ CREATE INDEX IF NOT EXISTS hedge_assistant_conversations_user_updated_idx
 CREATE INDEX IF NOT EXISTS hedge_assistant_messages_conversation_created_idx
   ON public.hedge_assistant_messages (conversation_id, created_at);
 
+CREATE INDEX IF NOT EXISTS hedge_assistant_messages_user_idx
+  ON public.hedge_assistant_messages (user_id);
+
+-- The signed-in account owns every row. The browser cannot assign a chat to another user.
+CREATE OR REPLACE FUNCTION public.hedge_assistant_enforce_owner()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+    RAISE EXCEPTION 'Chat owner cannot be changed';
+  END IF;
+
+  NEW.user_id := auth.uid();
+
+  IF TG_TABLE_NAME = 'hedge_assistant_messages' THEN
+    IF TG_OP = 'UPDATE' AND NEW.conversation_id IS DISTINCT FROM OLD.conversation_id THEN
+      RAISE EXCEPTION 'Message conversation cannot be changed';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.hedge_assistant_conversations c
+      WHERE c.id = NEW.conversation_id
+        AND c.user_id = auth.uid()
+    ) THEN
+      RAISE EXCEPTION 'Conversation not found';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS hedge_assistant_conversations_owner ON public.hedge_assistant_conversations;
+CREATE TRIGGER hedge_assistant_conversations_owner
+  BEFORE INSERT OR UPDATE ON public.hedge_assistant_conversations
+  FOR EACH ROW
+  EXECUTE FUNCTION public.hedge_assistant_enforce_owner();
+
+DROP TRIGGER IF EXISTS hedge_assistant_messages_owner ON public.hedge_assistant_messages;
+CREATE TRIGGER hedge_assistant_messages_owner
+  BEFORE INSERT OR UPDATE ON public.hedge_assistant_messages
+  FOR EACH ROW
+  EXECUTE FUNCTION public.hedge_assistant_enforce_owner();
+
 ALTER TABLE public.hedge_assistant_conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hedge_assistant_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hedge_assistant_conversations FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.hedge_assistant_messages FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.hedge_assistant_conversations FROM PUBLIC, anon;
 REVOKE ALL ON public.hedge_assistant_messages FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.hedge_assistant_enforce_owner() FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.hedge_assistant_conversations TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.hedge_assistant_messages TO authenticated;
 
@@ -95,3 +150,5 @@ CREATE POLICY "hedge_assistant_messages_delete_own"
   FOR DELETE
   TO authenticated
   USING (auth.uid() = user_id);
+
+NOTIFY pgrst, 'reload schema';

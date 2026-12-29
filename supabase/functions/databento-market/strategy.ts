@@ -74,7 +74,16 @@ export const RATES: Record<string, { dataset: string; root: string; name: string
   CHF: { dataset: "IFLL.IMPACT", root: "SA3", name: "3-month SARON" },
 };
 
-export type Outright = { symbol: string; expiration: string };
+export type Outright = {
+  symbol: string;
+  expiration: string;
+  exchange?: string;
+  currency?: string;
+  tick?: number;
+  contractSize?: number;
+  unit?: string;
+  asset?: string;
+};
 
 /**
  * CME symbols have no spaces. ICE raw symbols pad the root to four characters,
@@ -168,6 +177,15 @@ export function windowEnding(endDate: Date, lookbackDays: number) {
   return { start: iso(start), end: iso(end) };
 }
 
+/** Statistics and ohlcv-1d can end on different timestamps. Price requests must stay inside both. */
+export async function priceWindow(dataset: string, key: string, lookbackDays: number) {
+  const [statsEnd, barEnd] = await Promise.all([
+    schemaEnd(dataset, "statistics", key),
+    schemaEnd(dataset, "ohlcv-1d", key),
+  ]);
+  return windowEnding(statsEnd.getTime() <= barEnd.getTime() ? statsEnd : barEnd, lookbackDays);
+}
+
 export function resolveProduct(appSymbol: string): Product | null {
   const key = String(appSymbol || "").trim().toUpperCase();
   const root = ALIASES[key] || key.replace(/1!$/, "");
@@ -206,7 +224,18 @@ export function outrightDefinitions(
     const symbol = String(rec.raw_symbol || rec.symbol || "").trim();
     const expiration = expirationDate(rec.expiration);
     if (!expiration || !listed(symbol)) continue;
-    bySymbol.set(symbol, { symbol, expiration });
+    const tick = definitionNumber(rec.min_price_increment);
+    const contractSize = definitionNumber(rec.unit_of_measure_qty);
+    bySymbol.set(symbol, {
+      symbol,
+      expiration,
+      ...(textField(rec.exchange) ? { exchange: textField(rec.exchange) } : {}),
+      ...(textField(rec.currency) ? { currency: textField(rec.currency) } : {}),
+      ...(tick != null ? { tick } : {}),
+      ...(contractSize != null ? { contractSize } : {}),
+      ...(textField(rec.unit_of_measure) ? { unit: textField(rec.unit_of_measure) } : {}),
+      ...(textField(rec.asset) ? { asset: textField(rec.asset) } : {}),
+    });
   }
   return [...bySymbol.values()].sort((a, b) => a.expiration.localeCompare(b.expiration));
 }
@@ -214,6 +243,18 @@ export function outrightDefinitions(
 export function num(value: unknown) {
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+function textField(value: unknown) {
+  const text = String(value ?? "").trim();
+  return text && text !== "undefined" ? text : "";
+}
+
+/** Definition prices use the 1e-9 scale unless pretty_px already returned a decimal. */
+function definitionNumber(value: unknown) {
+  const n = num(value);
+  if (!Number.isFinite(n) || n === 0) return null;
+  return Math.abs(n) > 1e6 ? n / 1e9 : n;
 }
 
 export function closesBySymbol(records: Record<string, unknown>[]) {
